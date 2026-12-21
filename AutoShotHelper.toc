@@ -7,6 +7,7 @@
 ## Category-ruRU: Бой
 ## Author: Ahri-ninetailed
 ## Version: @project-version@
+## X-Curse-Project-ID: 1891800
 ## X-License: All Rights Reserved
 ## SavedVariables: AutoShotHelperDB
 
