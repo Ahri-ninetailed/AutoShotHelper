@@ -24,7 +24,7 @@ local L = {
     RANGE = "Warn when out of reach",
     RANGE_TIP = "A thin red strip along the bottom of the ranged bar while Auto Shot cannot reach the target: it is too close or too far.\n\nNo strip: you can shoot.",
     LATE = "Show how late the shot was",
-    LATE_TIP = "If a shot comes late, a red number above the bar shows for a moment by how much: +0.42 means 0.42 seconds later than it could have been. About +0.2 usually means you were not facing the target; about +0.5 means you stopped too late.\n\nNo number: the shot was on time.",
+    LATE_TIP = "If a shot comes late, a red number above the bar shows for a moment by how much: +0.42 means 0.42 seconds later than it could have been. About +0.2 usually means you were not facing the target or it was out of reach; about +0.5 means you stopped too late.\n\nNo number: the shot was on time.",
     TIMER_SIZE = "Time text size",
     TIMER_SIZE_TIP = "Size of the seconds shown on the ranged bar.",
 
@@ -59,6 +59,21 @@ local L = {
         coins = "Coins",
         raidWarning = "Raid warning",
         chain = "Chain",
+        countdownEnd = "Countdown end",
+        timerTick = "Timer tick",
+        alarm1 = "Alarm clock 1",
+        alarm2 = "Alarm clock 2",
+        bossEmote = "Boss emote",
+        bossWhisper = "Boss whisper",
+        roleCheck = "Role check",
+        friendOnline = "Friend online",
+        click = "Click",
+        waypoint = "Map waypoint",
+        lossOfControl = "Loss of control",
+        trapReady = "Trap ready",
+        bobber = "Fishing bobber",
+        pvpUpdate = "PvP update",
+        gmWarning = "GM warning",
     },
 }
 
@@ -84,7 +99,7 @@ if GetLocale() == "ruRU" then
     L.RANGE = "Предупреждать о дистанции"
     L.RANGE_TIP = "Тонкая красная полоска по низу полосы дальнего боя, пока автострельба не достаёт до цели: она слишком близко или слишком далеко.\n\nПолоски нет: можно стрелять."
     L.LATE = "Показывать опоздание выстрела"
-    L.LATE_TIP = "Если выстрел опоздал, над полосой на мгновение появляется красная цифра, на сколько: +0.42 значит на 0,42 секунды позже, чем мог. Около +0.2 обычно значит, что вы стояли не лицом к цели; около +0.5 — что остановились слишком поздно.\n\nЦифры нет: выстрел вышел вовремя."
+    L.LATE_TIP = "Если выстрел опоздал, над полосой на мгновение появляется красная цифра, на сколько: +0.42 значит на 0,42 секунды позже, чем мог. Около +0.2 обычно значит, что вы стояли не лицом к цели или она была вне досягаемости; около +0.5 — что остановились слишком поздно.\n\nЦифры нет: выстрел вышел вовремя."
     L.TIMER_SIZE = "Размер цифр времени"
     L.TIMER_SIZE_TIP = "Размер секунд на полосе дальнего боя."
 
@@ -115,6 +130,21 @@ if GetLocale() == "ruRU" then
         coins = "Монеты",
         raidWarning = "Объявление рейду",
         chain = "Цепочка",
+        countdownEnd = "Отсчёт: конец",
+        timerTick = "Таймер",
+        alarm1 = "Будильник 1",
+        alarm2 = "Будильник 2",
+        bossEmote = "Предупреждение босса",
+        bossWhisper = "Шёпот босса",
+        roleCheck = "Проверка ролей",
+        friendOnline = "Друг в сети",
+        click = "Щелчок",
+        waypoint = "Метка на карте",
+        lossOfControl = "Потеря контроля",
+        trapReady = "Ловушка готова",
+        bobber = "Поплавок",
+        pvpUpdate = "PvP",
+        gmWarning = "Сообщение ГМ",
     }
 end
 

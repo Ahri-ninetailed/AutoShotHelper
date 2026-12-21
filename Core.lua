@@ -27,6 +27,21 @@ ns.SOUNDS = {
     { key = "coins", kit = 120 },
     { key = "raidWarning", kit = 8959 },
     { key = "chain", kit = 1212 },
+    { key = "countdownEnd", kit = 25478 },
+    { key = "timerTick", kit = 158565 },
+    { key = "alarm1", kit = 18871 },
+    { key = "alarm2", kit = 12867 },
+    { key = "bossEmote", kit = 12197 },
+    { key = "bossWhisper", kit = 37666 },
+    { key = "roleCheck", kit = 17317 },
+    { key = "friendOnline", kit = 18019 },
+    { key = "click", kit = 856 },
+    { key = "waypoint", kit = 170269 },
+    { key = "lossOfControl", kit = 34468 },
+    { key = "trapReady", kit = 28814 },
+    { key = "bobber", kit = 3407 },
+    { key = "pvpUpdate", kit = 4574 },
+    { key = "gmWarning", kit = 15273 },
 }
 
 local function isListedSound(kit)
