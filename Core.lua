@@ -59,6 +59,8 @@ ns.STATS_EVERY_MIN, ns.STATS_EVERY_MAX = 5, 50
 
 ns.DEFAULTS = {
     zone = true,
+    -- The zone turns red while the player runs inside it.
+    zoneRed = true,
     -- Measured in game (2026-12-21): with the world latency taken out, stops
     -- 0.52 s or less before the shot were late and 0.54 s or more were on time.
     -- 600 leaves a margin; learning finds the player's own value from there.
@@ -92,20 +94,21 @@ local db
 local events = CreateFrame("Frame")
 local driver = CreateFrame("Frame")
 local handlers = {}
--- duration, deadline, stand, signalAt, warned, ended, drawnWidth; moved: the
--- player moved since the shot that started it.
+-- duration, deadline, stand, signalAt, warned, ended; moved: the player moved
+-- since the shot that started it.
 local swing = {}
 local lastDeadline -- when the shot that has not come yet was due
-local lateToken = 0
 -- autoRepeat is nil until the game says: after /reload in a fight Auto Shot
 -- may already be on, and START_AUTOREPEAT_SPELL does not come again.
 local moving, autoRepeat, editMode = false, nil, false
+-- When the player last stopped moving: the preview's pretend shot waits for it.
+local stoppedAt = 0
 -- True on the very first run, when there were no saved settings yet.
 local firstRun = false
 local attachFailed
 
--- Blizzard's ranged bar and what we put on it.
-local canvas, zone, zoneLine, signalLine, rangeFrame, rangeStrip, lateText
+-- Our marks on Blizzard's ranged bar (newMarks), and the bar's time label.
+local real
 local timeLabel, timeFont, timeFlags, timeSizeChanged
 
 ---------------------------------------------------------------------------
@@ -156,26 +159,30 @@ local function standSeconds()
     return ms / 1000
 end
 
--- When the stop signal plays, in seconds before the shot; nil when it is off
--- or the cycle is too short to leave room for it. On a fast bow (or with a
--- long "How early") it comes MIN_SIGNAL_GAP after the shot instead, as long as
--- that is still before the zone.
-local function signalSeconds()
+-- When the stop signal of cycle s plays, in seconds before the shot; nil when
+-- it is off or the cycle is too short to leave room for it. On a fast bow (or
+-- with a long "How early") it comes MIN_SIGNAL_GAP after the shot instead, as
+-- long as that is still before the zone.
+local function signalSeconds(s)
     if not db.sound then return nil end
-    local at = math.min(swing.stand + db.leadMs / 1000, swing.duration - MIN_SIGNAL_GAP)
-    if at < swing.stand then return nil end
+    local at = math.min(s.stand + db.leadMs / 1000, s.duration - MIN_SIGNAL_GAP)
+    if at < s.stand then return nil end
     return at
 end
 
 ---------------------------------------------------------------------------
--- Marks on the bar
+-- Marks on a bar
 ---------------------------------------------------------------------------
+
+-- The same marks go on Blizzard's ranged bar and on the preview's copy of it
+-- (/ash test). m is one set of marks (newMarks); s is the cycle it shows:
+-- duration, deadline, stand, signalAt, ended.
 
 -- A size in the bar's units, rounded to whole screen pixels and never thinner
 -- than minPixels. A 1-unit line on a bar made small in Edit Mode is under one
 -- pixel, and the game does not draw it at all.
-local function snapped(units, minPixels)
-    local scale = canvas:GetEffectiveScale()
+local function snapped(m, units, minPixels)
+    local scale = m.bar:GetEffectiveScale()
     local _, screenHeight = GetPhysicalScreenSize()
     if not (readable(scale, "number") and scale > 0 and readable(screenHeight, "number") and screenHeight > 0) then
         return units
@@ -189,93 +196,80 @@ end
 -- height: 3 units on the standard bar (22 units inside its frame), two pixels
 -- on the lowest one (7 units), where 3 units covered half the bar.
 local STRIP_UNITS, STANDARD_HEIGHT = 3, 22
-local stripForHeight
 
-local function sizeLines()
-    zoneLine:SetWidth(snapped(2, 2))
-    signalLine:SetWidth(snapped(1, 2))
-    local height = canvas:GetHeight()
-    stripForHeight = height
+local function sizeLines(m)
+    m.zoneLine:SetWidth(snapped(m, 2, 2))
+    m.signalLine:SetWidth(snapped(m, 1, 2))
+    local height = m.bar:GetHeight()
+    m.stripForHeight = height
     local units = STRIP_UNITS
     if readable(height, "number") and height > 0 then
         units = math.min(STRIP_UNITS, height * STRIP_UNITS / STANDARD_HEIGHT)
     end
-    rangeStrip:SetHeight(snapped(units, 2))
+    m.rangeStrip:SetHeight(snapped(m, units, 2))
 end
 
-local function hideMarks()
-    if not canvas then return end
-    zone:Hide()
-    zoneLine:Hide()
-    signalLine:Hide()
-    swing.drawnWidth = nil
+-- True while the player runs inside the zone of cycle s: the shot is being
+-- held up. Not once Auto Shot is off: then no shot is coming.
+local function runningInZone(s)
+    if not (db.zoneRed and moving and s.deadline) then return false end
+    if s == swing and autoRepeat == false then return false end
+    return s.deadline - GetTime() <= s.stand
 end
 
-local function drawMarks()
-    if not canvas then return end
-    local width = canvas:GetWidth()
-    if not swing.deadline or editMode or not db.zone or not readable(width, "number") or width <= 0 then
-        hideMarks()
+-- The zone is orange, or red while the player runs inside it.
+local function paint(m, red)
+    if m.red == red then return end
+    m.red = red
+    if red then
+        m.zone:SetColorTexture(1, 0.12, 0.08, 0.6)
+        m.zoneLine:SetColorTexture(1, 0.35, 0.3, 1)
+    else
+        m.zone:SetColorTexture(1, 0.55, 0.1, 0.45)
+        m.zoneLine:SetColorTexture(1, 0.75, 0.25, 1)
+    end
+end
+
+local function hideMarks(m)
+    if not m then return end
+    m.zone:Hide()
+    m.zoneLine:Hide()
+    m.signalLine:Hide()
+    m.drawnWidth = nil
+end
+
+local function drawMarks(m, s)
+    if not m then return end
+    local width = m.bar:GetWidth()
+    if not s.deadline or editMode or not db.zone or not readable(width, "number") or width <= 0 then
+        hideMarks(m)
         return
     end
-    swing.drawnWidth = width
-    sizeLines()
-    zone:SetWidth(math.max(1, width * math.min(1, swing.stand / swing.duration)))
-    zone:Show()
-    zoneLine:Show()
+    m.drawnWidth = width
+    sizeLines(m)
+    m.zone:SetWidth(math.max(1, width * math.min(1, s.stand / s.duration)))
+    paint(m, runningInZone(s))
+    m.zone:Show()
+    m.zoneLine:Show()
 
-    local signalAt = swing.signalAt
-    if signalAt and db.leadMs > 0 and not swing.ended then
-        local x = width * (1 - signalAt / swing.duration)
-        signalLine:ClearAllPoints()
-        signalLine:SetPoint("TOP", canvas, "TOPLEFT", x, 0)
-        signalLine:SetPoint("BOTTOM", canvas, "BOTTOMLEFT", x, 0)
-        signalLine:Show()
+    local signalAt = s.signalAt
+    if signalAt and db.leadMs > 0 and not s.ended then
+        local x = width * (1 - signalAt / s.duration)
+        m.signalLine:ClearAllPoints()
+        m.signalLine:SetPoint("TOP", m.bar, "TOPLEFT", x, 0)
+        m.signalLine:SetPoint("BOTTOM", m.bar, "BOTTOMLEFT", x, 0)
+        m.signalLine:Show()
     else
-        signalLine:Hide()
+        m.signalLine:Hide()
     end
 end
 
-local function stopSwing()
-    swing.deadline = nil
-    driver:SetScript("OnUpdate", nil)
-    hideMarks()
-end
-
-local function updateSwing()
-    local remaining = swing.deadline - GetTime()
-    if not swing.warned and swing.signalAt and remaining <= swing.signalAt then
-        swing.warned = true
-        -- "Only when I run": any movement since the last shot counts, so a
-        -- player who stopped a little early still hears it.
-        if autoRepeat and (swing.moved or not db.movingOnly) then
-            ns.Play(db.soundKit)
-            if ns.StopSignalPlayed then ns.StopSignalPlayed() end
-        end
-    end
-    if remaining > 0 then
-        if canvas and db.zone and not editMode and canvas:GetWidth() ~= swing.drawnWidth then
-            drawMarks() -- the bar was resized or has just got its size
-        end
-    elseif autoRepeat == false or remaining <= -HOLD_MAX then
-        stopSwing() -- no shot is coming, or something else holds it up
-    elseif not swing.ended then
-        -- Blizzard empties its bar now; the zone stays until the shot comes.
-        swing.ended = true
-        if canvas then signalLine:Hide() end
-    end
-end
-
-local function startSwing(duration)
-    swing.duration = duration
-    swing.deadline = GetTime() + duration
-    swing.stand = standSeconds()
-    swing.signalAt = signalSeconds()
-    swing.warned = false
-    swing.ended = false
-    swing.moved = moving
-    drawMarks()
-    driver:SetScript("OnUpdate", updateSwing)
+-- Each frame of a cycle: the zone's colour, and a bar that was resized or has
+-- just got its size.
+local function followMarks(m, s)
+    if not m or not db.zone or editMode then return end
+    if m.bar:GetWidth() ~= m.drawnWidth then drawMarks(m, s) end
+    paint(m, runningInZone(s))
 end
 
 ---------------------------------------------------------------------------
@@ -287,20 +281,21 @@ end
 -- target), and a number would only confuse.
 local LATE_MIN, LATE_MAX, LATE_SHOWN = 0.15, 1.5, 1.5
 
-local function hideLate()
-    lateToken = lateToken + 1
-    if lateText then lateText:Hide() end
+local function hideLate(m)
+    if not m then return end
+    m.lateToken = m.lateToken + 1
+    m.lateText:Hide()
 end
 
-local function showLate(late)
-    if not lateText or editMode or not db.lateText then return end
-    lateText:SetFont(timeFont and timeFont[1] or STANDARD_TEXT_FONT, db.timerSize + 2, "OUTLINE")
-    lateText:SetFormattedText("+%.2f", late)
-    lateText:Show()
-    lateToken = lateToken + 1
-    local token = lateToken
+local function showLate(m, late)
+    if not m or editMode or not db.lateText then return end
+    m.lateText:SetFont(timeFont and timeFont[1] or STANDARD_TEXT_FONT, db.timerSize + 2, "OUTLINE")
+    m.lateText:SetFormattedText("+%.2f", late)
+    m.lateText:Show()
+    m.lateToken = m.lateToken + 1
+    local token = m.lateToken
     C_Timer.After(LATE_SHOWN, function()
-        if token == lateToken then lateText:Hide() end
+        if token == m.lateToken then m.lateText:Hide() end
     end)
 end
 
@@ -327,17 +322,102 @@ local function outOfReach()
     return readable(inRange, "boolean") and not inRange
 end
 
-local function updateRange()
+local function updateRange(m)
     local show = not editMode and db.range and outOfReach()
-    if show and canvas:GetHeight() ~= stripForHeight then
-        sizeLines() -- the bar got its height or was made lower or taller
+    if show and m.bar:GetHeight() ~= m.stripForHeight then
+        sizeLines(m) -- the bar got its height or was made lower or taller
     end
-    rangeStrip:SetShown(show)
+    m.rangeStrip:SetShown(show)
+end
+
+---------------------------------------------------------------------------
+-- One set of marks
+---------------------------------------------------------------------------
+
+-- bar: the status bar to draw on; holder: the frame around it.
+local function newMarks(bar, holder)
+    local m = { bar = bar, lateToken = 0 }
+    -- ARTWORK above the bar's fill, below its OVERLAY pip and labels.
+    m.zone = bar:CreateTexture(nil, "ARTWORK", nil, 2)
+    m.zone:SetPoint("TOPRIGHT")
+    m.zone:SetPoint("BOTTOMRIGHT")
+    m.zoneLine = bar:CreateTexture(nil, "ARTWORK", nil, 3)
+    m.zoneLine:SetPoint("TOPLEFT", m.zone)
+    m.zoneLine:SetPoint("BOTTOMLEFT", m.zone)
+    m.signalLine = bar:CreateTexture(nil, "ARTWORK", nil, 3)
+    m.signalLine:SetColorTexture(1, 1, 0.6, 0.9)
+    paint(m, false)
+
+    -- Blizzard dims the status bar when the target is out of range, so the
+    -- strip sits on a frame of its own. It is a child of the bar's frame:
+    -- hidden with it, and its OnUpdate runs only while the bar is shown.
+    m.rangeFrame = CreateFrame("Frame", nil, holder)
+    m.rangeFrame:SetAllPoints(bar)
+    m.rangeFrame:SetFrameLevel(bar:GetFrameLevel() + 1)
+    m.rangeStrip = m.rangeFrame:CreateTexture(nil, "OVERLAY")
+    m.rangeStrip:SetPoint("BOTTOMLEFT")
+    m.rangeStrip:SetPoint("BOTTOMRIGHT")
+    m.rangeStrip:SetColorTexture(1, 0.2, 0.15)
+    m.rangeStrip:Hide()
+    m.lateText = m.rangeFrame:CreateFontString(nil, "OVERLAY")
+    m.lateText:SetPoint("BOTTOMRIGHT", m.rangeFrame, "TOPRIGHT", 0, 2)
+    m.lateText:SetTextColor(1, 0.3, 0.2)
+    m.lateText:Hide()
+    local elapsed = 0
+    m.rangeFrame:SetScript("OnUpdate", function(_, delta)
+        elapsed = elapsed + delta
+        if elapsed < RANGE_INTERVAL then return end
+        elapsed = 0
+        updateRange(m)
+    end)
+    return m
 end
 
 ---------------------------------------------------------------------------
 -- Blizzard's bar
 ---------------------------------------------------------------------------
+
+local function stopSwing()
+    swing.deadline = nil
+    driver:SetScript("OnUpdate", nil)
+    hideMarks(real)
+end
+
+local function updateSwing()
+    local remaining = swing.deadline - GetTime()
+    if not swing.warned and swing.signalAt and remaining <= swing.signalAt then
+        swing.warned = true
+        -- "Only when I run": any movement since the last shot counts, so a
+        -- player who stopped a little early still hears it.
+        if autoRepeat and (swing.moved or not db.movingOnly) then
+            ns.Play(db.soundKit)
+            if ns.StopSignalPlayed then ns.StopSignalPlayed() end
+        end
+    end
+    if remaining <= 0 then
+        if autoRepeat == false or remaining <= -HOLD_MAX then
+            stopSwing() -- no shot is coming, or something else holds it up
+            return
+        elseif not swing.ended then
+            -- Blizzard empties its bar now; the zone stays until the shot comes.
+            swing.ended = true
+            if real then real.signalLine:Hide() end
+        end
+    end
+    followMarks(real, swing)
+end
+
+local function startSwing(duration)
+    swing.duration = duration
+    swing.deadline = GetTime() + duration
+    swing.stand = standSeconds()
+    swing.signalAt = signalSeconds(swing)
+    swing.warned = false
+    swing.ended = false
+    swing.moved = moving
+    drawMarks(real, swing)
+    driver:SetScript("OnUpdate", updateSwing)
+end
 
 local function applyTimerSize()
     if not timeLabel then return end
@@ -351,72 +431,255 @@ local function applyTimerSize()
 end
 
 local function attach()
-    if canvas or attachFailed or not SwingTimerRangedFrame then return end
+    if real or attachFailed or not SwingTimerRangedFrame then return end
     local frame = SwingTimerRangedFrame
+    local marks
     local ok, err = pcall(function()
         if frame:IsForbidden() then error("the bar is forbidden") end
-        local bar = frame:GetStatusBar()
-
-        -- ARTWORK above the bar's fill, below its OVERLAY pip and labels.
-        zone = bar:CreateTexture(nil, "ARTWORK", nil, 2)
-        zone:SetPoint("TOPRIGHT")
-        zone:SetPoint("BOTTOMRIGHT")
-        zone:SetColorTexture(1, 0.55, 0.1, 0.45)
-        zoneLine = bar:CreateTexture(nil, "ARTWORK", nil, 3)
-        zoneLine:SetPoint("TOPLEFT", zone)
-        zoneLine:SetPoint("BOTTOMLEFT", zone)
-        zoneLine:SetColorTexture(1, 0.75, 0.25, 1)
-        signalLine = bar:CreateTexture(nil, "ARTWORK", nil, 3)
-        signalLine:SetColorTexture(1, 1, 0.6, 0.9)
-
-        -- Blizzard dims the status bar when the target is out of range, so the
-        -- strip sits on a frame of its own. It is a child of the bar's frame:
-        -- hidden with it, and its OnUpdate runs only while the bar is shown.
-        rangeFrame = CreateFrame("Frame", nil, frame)
-        rangeFrame:SetAllPoints(bar)
-        rangeFrame:SetFrameLevel(bar:GetFrameLevel() + 1)
-        rangeStrip = rangeFrame:CreateTexture(nil, "OVERLAY")
-        rangeStrip:SetPoint("BOTTOMLEFT")
-        rangeStrip:SetPoint("BOTTOMRIGHT")
-        rangeStrip:SetColorTexture(1, 0.2, 0.15)
-        rangeStrip:Hide()
-        lateText = rangeFrame:CreateFontString(nil, "OVERLAY")
-        lateText:SetPoint("BOTTOMRIGHT", rangeFrame, "TOPRIGHT", 0, 2)
-        lateText:SetTextColor(1, 0.3, 0.2)
-        lateText:Hide()
-        local elapsed = 0
-        rangeFrame:SetScript("OnUpdate", function(_, delta)
-            elapsed = elapsed + delta
-            if elapsed < RANGE_INTERVAL then return end
-            elapsed = 0
-            updateRange()
-        end)
-
+        marks = newMarks(frame:GetStatusBar(), frame)
         local label = frame:GetTimeLabel()
         local font, size, flags = label:GetFont()
         if font and size then
             timeLabel, timeFont, timeFlags = label, { font, size }, flags or ""
         end
-        canvas = bar
     end)
     if not ok then
         -- Not again: a second try would make a second set of marks.
         attachFailed = true
-        if rangeFrame then rangeFrame:SetScript("OnUpdate", nil) end
+        if marks then marks.rangeFrame:SetScript("OnUpdate", nil) end
         ns.Say(L.BAR_MISSING .. " (" .. tostring(err) .. ")")
         return
     end
-    sizeLines()
-    hideMarks()
+    real = marks
+    sizeLines(real)
+    hideMarks(real)
     applyTimerSize()
+end
+
+---------------------------------------------------------------------------
+-- Preview: /ash test
+---------------------------------------------------------------------------
+
+-- A copy of Blizzard's ranged bar with the same marks, for a while out of
+-- combat. Blizzard's own bar is shown by the game alone: showing it from addon
+-- code would also move the frames stacked with it at the bottom of the screen.
+-- The cycles run at the bow's speed and the signals play as set. The shots
+-- are pretend: one comes once the bar has ended and the player has stood
+-- still for the whole zone, so stopping inside the zone makes it late, as in a
+-- fight. Nothing of it reaches learning or the statistics.
+local PREVIEW_SECONDS = 30
+local PREVIEW_SPEED = 2 -- without a ranged weapon
+local PREVIEW_WIDTH, PREVIEW_HEIGHT = 426, 30 -- Blizzard's bar at its default size
+local preview
+local demo = {}
+
+local function makePreview()
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:SetFrameStrata("HIGH")
+    frame:Hide()
+    -- The same art as Blizzard_SwingTimer.xml.
+    local background = frame:CreateTexture(nil, "BACKGROUND")
+    background:SetAllPoints()
+    background:SetAtlas("ui-swingtimerbar-background")
+    local border = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    border:SetAllPoints()
+    border:SetAtlas("ui-swingtimerbar-frame")
+    local bar = CreateFrame("StatusBar", nil, frame)
+    bar:SetPoint("TOPLEFT", 5, -4)
+    bar:SetPoint("BOTTOMRIGHT", -5, 4)
+    bar:SetStatusBarTexture("ui-swingtimerbar-filling-ranged")
+    bar:SetMinMaxValues(0, 1)
+    bar:SetValue(0)
+    local pip = bar:CreateTexture(nil, "OVERLAY")
+    pip:SetAtlas("ui-swingtimerbar-pip", true)
+    pip:SetPoint("RIGHT", bar:GetStatusBarTexture(), "RIGHT")
+    local shadow = bar:CreateTexture(nil, "OVERLAY")
+    shadow:SetAtlas("ui-swingtimerbar-textshadow-left")
+    shadow:SetWidth(171)
+    shadow:SetPoint("TOPLEFT")
+    shadow:SetPoint("BOTTOMLEFT")
+    local title = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    title:SetPoint("LEFT", 10, 0)
+    title:SetText(type(SWING_TIMER_RANGED) == "string" and SWING_TIMER_RANGED or "Ranged")
+    local time = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    time:SetPoint("RIGHT", -10, 0)
+    local font, _, flags = time:GetFont()
+    return {
+        frame = frame, bar = bar, pip = pip, shadow = shadow, title = title, time = time,
+        font = font, flags = flags or "", marks = newMarks(bar, frame),
+    }
+end
+
+-- Where Blizzard's bar is, at its size, scale and opacity, with its title and
+-- time shown or not as in Edit Mode. A bar shown only in combat may not have
+-- been placed yet: then a little below the middle of the screen. A bar on the
+-- screen (visibility Always) would show its own "0.0" through the copy: then
+-- just above it, or below it at the top of the screen. Its numbers are read,
+-- never anchored to: our frame stays apart from Blizzard's.
+local PREVIEW_GAP = 4
+local function placePreview()
+    local p = preview.frame
+    p:ClearAllPoints()
+    p:SetScale(1)
+    p:SetAlpha(1)
+    p:SetSize(PREVIEW_WIDTH, PREVIEW_HEIGHT)
+    local placed = false
+    local frame = SwingTimerRangedFrame
+    if frame then
+        pcall(function()
+            if frame:IsForbidden() then return end
+            local width, height = frame:GetWidth(), frame:GetHeight()
+            local scale, base = frame:GetEffectiveScale(), UIParent:GetEffectiveScale()
+            if readable(width, "number") and width > 0 and readable(height, "number") and height > 0
+                and readable(scale, "number") and scale > 0 and readable(base, "number") and base > 0 then
+                p:SetScale(scale / base)
+                p:SetSize(width, height)
+                -- At the same scale, the bar's centre is in our units too.
+                local x, y = frame:GetCenter()
+                if readable(x, "number") and readable(y, "number") then
+                    local shown = frame:IsVisible()
+                    if readable(shown, "boolean") and shown then
+                        local top = UIParent:GetHeight()
+                        top = readable(top, "number") and top > 0 and top * base / scale
+                        local above = y + height / 2 + PREVIEW_GAP
+                        if top and above + height > top then
+                            p:SetPoint("TOP", UIParent, "BOTTOMLEFT", x, y - height / 2 - PREVIEW_GAP)
+                        else
+                            p:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", x, above)
+                        end
+                    else
+                        p:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+                    end
+                    placed = true
+                end
+            end
+            -- The game makes the bar invisible while the action bar is
+            -- replaced (a vehicle); 0.5 is the lowest opacity Edit Mode sets.
+            local alpha = frame:GetAlpha()
+            if readable(alpha, "number") then p:SetAlpha(math.max(alpha, 0.5)) end
+            local titleShown = frame:GetTypeLabel():IsShown()
+            if readable(titleShown, "boolean") then
+                preview.title:SetShown(titleShown)
+                preview.shadow:SetShown(titleShown)
+            end
+            local timeShown = frame:GetTimeLabel():IsShown()
+            if readable(timeShown, "boolean") then preview.time:SetShown(timeShown) end
+        end)
+    end
+    if not placed then p:SetPoint("CENTER", UIParent, "CENTER", 0, -150) end
+end
+
+local function previewTimeSize()
+    if preview.font then preview.time:SetFont(preview.font, db.timerSize, preview.flags) end
+end
+
+local function startDemo()
+    local _, _, speed = UnitAttackSpeed("player")
+    demo.duration = readable(speed, "number") and speed > 0 and speed or PREVIEW_SPEED
+    demo.deadline = GetTime() + demo.duration
+    demo.stand = standSeconds()
+    demo.signalAt = signalSeconds(demo)
+    demo.warned = false
+    demo.ended = false
+    demo.moved = moving
+    preview.bar:SetValue(0)
+    preview.pip:Show()
+    preview.time:SetFormattedText("%.1f", demo.duration)
+    drawMarks(preview.marks, demo)
+end
+
+local function stopPreview()
+    if not (preview and preview.frame:IsShown()) then return end
+    preview.frame:SetScript("OnUpdate", nil)
+    demo.deadline = nil
+    hideMarks(preview.marks)
+    hideLate(preview.marks)
+    preview.frame:Hide()
+    ns.Say(L.TEST_END)
+end
+
+local function updateDemo()
+    local now = GetTime()
+    if now >= demo.stopAt then
+        stopPreview()
+        return
+    end
+    local remaining = demo.deadline - now
+    if not demo.warned and demo.signalAt and remaining <= demo.signalAt then
+        demo.warned = true
+        if demo.moved or not db.movingOnly then ns.Play(db.soundKit) end
+    end
+    if remaining > 0 then
+        preview.bar:SetValue(1 - remaining / demo.duration)
+        preview.time:SetFormattedText("%.1f", remaining)
+    else
+        if not demo.ended then
+            -- As Blizzard's bar: it empties, the zone stays until the shot.
+            demo.ended = true
+            preview.bar:SetValue(0)
+            preview.pip:Hide()
+            preview.time:SetText("0.0")
+            preview.marks.signalLine:Hide()
+        end
+        if not moving and now - stoppedAt >= demo.stand then
+            -- The pretend shot: the bar has ended and the player has stood
+            -- still for the whole zone.
+            local late = math.max(0, stoppedAt + demo.stand - demo.deadline)
+            if late >= LATE_MIN and late <= LATE_MAX then showLate(preview.marks, late) end
+            if db.shotSound and (demo.moved or not db.shotMovingOnly) then ns.Play(db.shotKit) end
+            startDemo()
+            return
+        end
+    end
+    if remaining <= -HOLD_MAX then
+        hideMarks(preview.marks) -- as on Blizzard's bar: the zone goes after 1.5 s
+    else
+        followMarks(preview.marks, demo)
+    end
+end
+
+function ns.TogglePreview()
+    if preview and preview.frame:IsShown() then
+        stopPreview()
+        return
+    end
+    if InCombatLockdown() or editMode then
+        ns.Say(L.TEST_UNAVAILABLE)
+        return
+    end
+    if not preview then
+        local ok, made = pcall(makePreview)
+        if not ok then
+            ns.Say(L.TEST_FAILED .. tostring(made))
+            return
+        end
+        preview = made
+    end
+    placePreview()
+    previewTimeSize()
+    sizeLines(preview.marks)
+    hideLate(preview.marks)
+    preview.frame:Show()
+    demo.stopAt = GetTime() + PREVIEW_SECONDS
+    startDemo()
+    preview.frame:SetScript("OnUpdate", updateDemo)
+    ns.Say(L.TEST_START)
+    -- The copy shows the marks anyway; in a fight there would be no bar for them.
+    if not ns.SwingBarsEnabled() then ns.Say(L.TEST_BARS_OFF) end
 end
 
 -- Called by the options window after any change.
 function ns.Refresh()
     if swing.deadline then
         swing.stand = standSeconds()
-        swing.signalAt = signalSeconds()
-        drawMarks()
+        swing.signalAt = signalSeconds(swing)
+        drawMarks(real, swing)
+    end
+    if demo.deadline then
+        demo.stand = standSeconds()
+        demo.signalAt = signalSeconds(demo)
+        drawMarks(preview.marks, demo)
+        previewTimeSize()
     end
     applyTimerSize()
 end
@@ -434,6 +697,7 @@ end
 
 function handlers.PLAYER_SWING(duration, swingType)
     if not readable(swingType, "number") or swingType ~= RANGED then return end
+    stopPreview() -- a real shot: the preview would only be in the way
     -- A ranged swing means Auto Shot is on (after /reload we did not know).
     if autoRepeat == nil then autoRepeat = true end
     local ran = swing.moved == true
@@ -441,7 +705,7 @@ function handlers.PLAYER_SWING(duration, swingType)
     if lastDeadline and autoRepeat and sameSpeed(duration) then
         local late = GetTime() - lastDeadline
         local shown = late >= LATE_MIN and late <= LATE_MAX
-        if shown then showLate(late) end
+        if shown then showLate(real, late) end
         if ns.CountShot then ns.CountShot(ran, shown and late or nil, swing.duration) end
     end
     lastDeadline = nil
@@ -462,8 +726,12 @@ end
 function handlers.PLAYER_STARTED_MOVING()
     moving = true
     swing.moved = true
+    demo.moved = true
 end
-function handlers.PLAYER_STOPPED_MOVING() moving = false end
+function handlers.PLAYER_STOPPED_MOVING()
+    moving = false
+    stoppedAt = GetTime()
+end
 -- The first shot after switching Auto Shot on comes after its own wind-up.
 function handlers.START_AUTOREPEAT_SPELL()
     autoRepeat = true
@@ -471,10 +739,13 @@ function handlers.START_AUTOREPEAT_SPELL()
     swing.moved = moving
 end
 function handlers.STOP_AUTOREPEAT_SPELL() autoRepeat = false end
+-- The preview is for out of combat.
+function handlers.PLAYER_REGEN_DISABLED() stopPreview() end
 
 -- Line thickness is in screen pixels, so it changes with the UI scale.
 function handlers.UI_SCALE_CHANGED()
-    if canvas then sizeLines() end
+    if real then sizeLines(real) end
+    if preview then sizeLines(preview.marks) end
 end
 handlers.DISPLAY_SIZE_CHANGED = handlers.UI_SCALE_CHANGED
 
@@ -490,7 +761,7 @@ function handlers.PLAYER_LOGIN()
     local marks = db.zone or db.range or db.lateText
     if ns.SwingBarsEnabled() then
         db.barOffSaid = nil
-        if not canvas and not attachFailed then ns.Say(L.BAR_MISSING) end
+        if not real and not attachFailed then ns.Say(L.BAR_MISSING) end
     elseif marks and not db.barOffSaid then
         db.barOffSaid = true
         ns.Say(L.BAR_OFF)
@@ -521,13 +792,14 @@ local function start()
     for event in pairs(handlers) do pcall(events.RegisterEvent, events, event) end
     EventRegistry:RegisterCallback("EditMode.Enter", function()
         editMode = true
-        hideMarks()
-        hideLate()
+        stopPreview()
+        hideMarks(real)
+        hideLate(real)
     end, events)
     EventRegistry:RegisterCallback("EditMode.Exit", function()
         editMode = false
-        if canvas then sizeLines() end -- the bar may have been resized
-        drawMarks()
+        if real then sizeLines(real) end -- the bar may have been resized
+        drawMarks(real, swing)
     end, events)
 end
 
@@ -553,10 +825,13 @@ end)
 SLASH_AUTOSHOTHELPER1 = "/ash"
 SLASH_AUTOSHOTHELPER2 = "/autoshothelper"
 SlashCmdList.AUTOSHOTHELPER = function(message)
+    local command = type(message) == "string" and message:lower():match("^%s*(%S*)%s*$") or ""
     if not db then
         ns.Say(L.HUNTER_ONLY)
-    elseif type(message) == "string" and message:lower():match("^%s*stats%s*$") then
+    elseif command == "stats" then
         ns.OpenStats()
+    elseif command == "test" then
+        ns.TogglePreview()
     else
         ns.OpenOptions()
     end

@@ -13,6 +13,7 @@ local function region(kind)
   function m.Hide(s) s.shown = false end
   function m.SetShown(s, v) assert(type(v) == "boolean"); s.shown = v end
   function m.IsShown(s) return s.shown end
+  function m.IsVisible(s) return visible(s) end
   function m.SetWidth(s, w) assert(type(w) == "number"); s.width = w end
   function m.GetWidth(s) return s.width or 0 end
   function m.SetHeight(s, h) s.height = h end
@@ -28,11 +29,24 @@ local function region(kind)
   function m.SetFont(s, f, size, fl) assert(type(fl) == "string"); s.font = { f, size, fl } end
   function m.GetFont(s) return unpack(s.font) end
   function m.GetEffectiveScale(s) return T.scale or 1 end
-  function m.CreateFontString(s, _, layer) local t = region("FontString"); t.parent, t.layer = s, layer; s.fontStrings = s.fontStrings or {}; s.fontStrings[#s.fontStrings + 1] = t; return t end
+  function m.CreateFontString(s, _, layer, template) local t = region("FontString"); t.parent, t.layer = s, layer; s.fontStrings = s.fontStrings or {}; s.fontStrings[#s.fontStrings + 1] = t
+    if template then t.font = { "Fonts\\FRIZQT__.TTF", 10, "" } end; return t end
   function m.SetText(s, text) assert(s.font, "Font not set"); s.text = text end
   function m.SetFormattedText(s, f, ...) assert(s.font, "Font not set"); s.text = f:format(...) end
   function m.GetText(s) return s.text end
   function m.SetTextColor(s, ...) s.textColor = { ... } end
+  function m.SetSize(s, w, h) assert(type(w) == "number" and type(h) == "number"); s.width, s.height = w, h end
+  function m.SetScale(s, v) assert(type(v) == "number" and v > 0); s.scale = v end
+  function m.SetAlpha(s, v) assert(type(v) == "number"); s.alpha = v end
+  function m.GetAlpha(s) return s.alpha or 1 end
+  function m.SetFrameStrata(s, v) s.strata = v end
+  function m.GetCenter(s) if s.center then return s.center[1], s.center[2] end end
+  function m.SetAtlas(s, a) assert(type(a) == "string"); s.atlas = a end
+  function m.SetStatusBarTexture(s, a) assert(type(a) == "string"); s.barTexture = region("Texture"); s.barTexture.atlas = a end
+  function m.GetStatusBarTexture(s) return s.barTexture end
+  function m.SetMinMaxValues(s, lo, hi) s.min, s.max = lo, hi end
+  function m.SetValue(s, v) assert(type(v) == "number"); s.value = v end
+  function m.GetValue(s) return s.value end
   return setmetatable(r, { __index = m })
 end
 function CreateFrame(kind, name, parent) local f = region(kind); f.parent = parent; T.frames[#T.frames + 1] = f; return f end
@@ -45,6 +59,7 @@ function UnitLevel() return 12 end
 function UnitExists(u) return T.target ~= nil end
 function UnitDistanceSquared() return T.dist * T.dist, T.distKnown end
 function GetUnitSpeed() return T.speed end
+function UnitAttackSpeed() return 2.6, nil, T.rangedSpeed end
 function GetNetStats() return 0, 0, 40, T.latency end
 function GetBuildInfo() return "1.60.1", "71542", "", 16001 end
 function InCombatLockdown() return T.combat end
@@ -62,11 +77,15 @@ C_Timer = { After = function(d, f) T.timers[#T.timers + 1] = { at = T.now + d, f
 SlashCmdList = {}
 T.callbacks = {}
 EventRegistry = { RegisterCallback = function(_, e, f, owner) assert(owner); T.callbacks[e] = f end }
+UIParent = region("Frame")
+SWING_TIMER_RANGED = "Ranged"
 SwingTimerRangedFrame = region("Frame")
 T.bar = region("StatusBar"); T.bar.width = 200
 T.label = region("FontString"); T.label.font = { "Fonts\\FRIZQT__.TTF", 10, "" }
 function SwingTimerRangedFrame:GetStatusBar() return T.bar end
 function SwingTimerRangedFrame:GetTimeLabel() return T.label end
+T.typeLabel = region("FontString")
+function SwingTimerRangedFrame:GetTypeLabel() return T.typeLabel end
 -- Settings: follows Blizzard_Settings.lua / Blizzard_Setting.lua
 T.rows, T.settings = {}, {}
 local function setting(variable, vtype, name, default, get, set)
@@ -190,12 +209,14 @@ function CreateSettingsButtonInitializer(name, text, click, tip, tags)
 end
 function CreateSettingsListSectionHeaderInitializer(n) assert(type(n) == "string"); return { "header", n } end
 
+-- A frame runs OnUpdate only while it and all its parents are shown.
+function visible(f) while f do if not f.shown then return false end f = f.parent end return true end
 function fire(event, ...) for _, f in ipairs(T.frames) do if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end end end
 function step(sec)
   local till = T.now + sec
   while T.now < till - 1e-9 do
     T.now = math.min(till, T.now + 0.01)
-    for _, f in ipairs(T.frames) do if f.scripts.OnUpdate and f.shown then f.scripts.OnUpdate(f, 0.01) end end
+    for _, f in ipairs(T.frames) do if f.scripts.OnUpdate and visible(f) then f.scripts.OnUpdate(f, 0.01) end end
     for i = #T.timers, 1, -1 do local t = T.timers[i]; if t.at <= T.now then table.remove(T.timers, i); t.f() end end
   end
 end

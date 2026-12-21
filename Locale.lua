@@ -3,7 +3,7 @@ local _, ns = ...
 local L = {
     -- Chat messages
     HUNTER_ONLY = "this addon works on hunters only.",
-    WELCOME = "stand still while the bar is in the orange part; when you run, a sound warns you a little before it. Options: /ash or the minimap button.",
+    WELCOME = "stand still while the bar is in the orange part; when you run, a sound warns you a little before it. To see it now, type /ash test. Options: /ash or the minimap button.",
     BAR_OFF = "Blizzard's swing bars are turned off, so the marks are not shown (the sounds still work). Turn them on in the game's Options > Advanced Options > Swing Timer.",
     BAR_MISSING = "Blizzard's ranged swing bar was not found, so the marks cannot be shown.",
     OPTIONS_FAILED = "could not create the options window: ",
@@ -23,11 +23,18 @@ local L = {
     DECIMAL = ".",
     LEARNED = "Stand-still time %d ms → %d ms: this fits your last %d stops better.",
     LEARNED_LEAD = "How early %d ms → %d ms: this fits how soon you stop after the signal (last %d stops).",
+    TEST_START = "a preview of the ranged bar with your settings, for 30 seconds. Run and stop to try the marks and the signals. Its shots are pretend: nothing is learned or counted. Type /ash test again to end it.",
+    TEST_END = "the preview is over.",
+    TEST_UNAVAILABLE = "the preview works out of combat and outside Edit Mode.",
+    TEST_FAILED = "could not show the preview: ",
+    TEST_BARS_OFF = "in a fight these marks will not show: Blizzard's swing bars are turned off. Turn them on in the game's Options > Advanced Options > Swing Timer.",
 
     -- Options: bar
     SECTION_BAR = "Bar",
     ZONE = "Mark when to stand still",
-    ZONE_TIP = "An orange part at the end of the ranged bar. Run while the bar has not reached it, stand while it is inside, and the shot will not be late. If the shot is late, the orange part stays after the bar empties: keep standing until the shot.\n\nThe marks are drawn on the game's own ranged swing bar: turn it on in Options > Advanced Options > Swing Timer, and do not set its visibility to Hidden in Edit Mode.",
+    ZONE_TIP = "An orange part at the end of the ranged bar. Run while the bar has not reached it, stand while it is inside, and the shot will not be late. If the shot is late, the orange part stays after the bar empties: keep standing until the shot.\n\nThe marks are drawn on the game's own ranged swing bar: turn it on in Options > Advanced Options > Swing Timer, and do not set its visibility to Hidden in Edit Mode.\n\nTo see the marks out of combat, type /ash test.",
+    ZONE_RED = "Turn red while I run in it",
+    ZONE_RED_TIP = "The orange part turns red while you move inside it: the shot is already being held up, stop now. It turns orange again as soon as you stand still.\n\nIf you stop before it, you never see red.",
     STAND = "Stand-still time",
     STAND_TIP = "How long the orange part lasts. If your shots come late even though you stop right before it, make it longer.\n\n\"Fit the length to my shots\" below moves it for you; what you set by hand becomes its new starting point.",
     LEARN = "Fit the length to my shots",
@@ -108,7 +115,7 @@ local L = {
 
 if GetLocale() == "ruRU" then
     L.HUNTER_ONLY = "аддон работает только на охотнике."
-    L.WELCOME = "стойте, пока полоса в оранжевом куске; если бежите, звук предупредит заранее. Настройки: /ash или кнопка у миникарты."
+    L.WELCOME = "стойте, пока полоса в оранжевом куске; если бежите, звук предупредит заранее. Посмотреть прямо сейчас: /ash test. Настройки: /ash или кнопка у миникарты."
     L.BAR_OFF = "полосы атаки Blizzard выключены, поэтому отметок не видно (звуки работают). Включите их в настройках игры: расширенные настройки (Advanced Options), Swing Timer."
     L.BAR_MISSING = "полоса дальнего боя Blizzard не найдена, поэтому отметок не будет."
     L.OPTIONS_FAILED = "не удалось создать окно настроек: "
@@ -133,10 +140,17 @@ if GetLocale() == "ruRU" then
     L.DECIMAL = ","
     L.LEARNED = "«Сколько стоять»: %d мс → %d мс, так лучше подходит к вашим последним остановкам (%d)."
     L.LEARNED_LEAD = "«Насколько раньше»: %d мс → %d мс, так лучше подходит к тому, как быстро вы останавливаетесь после сигнала (последние остановки: %d)."
+    L.TEST_START = "предпросмотр полосы дальнего боя с вашими настройками, на 30 секунд. Побегайте и остановитесь, чтобы попробовать отметки и сигналы. Выстрелы здесь понарошку: ничего не подстраивается и не считается. Закончить: ещё раз /ash test."
+    L.TEST_END = "предпросмотр закончен."
+    L.TEST_UNAVAILABLE = "предпросмотр работает вне боя и не в режиме редактирования."
+    L.TEST_FAILED = "не удалось показать предпросмотр: "
+    L.TEST_BARS_OFF = "в бою этих отметок не будет: полосы атаки Blizzard выключены. Включите их в настройках игры: расширенные настройки (Advanced Options), Swing Timer."
 
     L.SECTION_BAR = "Полоса"
     L.ZONE = "Отмечать, когда стоять"
-    L.ZONE_TIP = "Оранжевый кусок в конце полосы дальнего боя. Бегите, пока полоса до него не дошла, и стойте, пока она внутри: тогда выстрел не опоздает. Если выстрел опаздывает, кусок остаётся и после того, как полоса опустела: стойте до выстрела.\n\nОтметки рисуются на собственной полосе дальнего боя игры: включите её в настройках игры (расширенные настройки, Swing Timer) и не ставьте ей видимость «скрыто» в режиме редактирования."
+    L.ZONE_TIP = "Оранжевый кусок в конце полосы дальнего боя. Бегите, пока полоса до него не дошла, и стойте, пока она внутри: тогда выстрел не опоздает. Если выстрел опаздывает, кусок остаётся и после того, как полоса опустела: стойте до выстрела.\n\nОтметки рисуются на собственной полосе дальнего боя игры: включите её в настройках игры (расширенные настройки, Swing Timer) и не ставьте ей видимость «скрыто» в режиме редактирования.\n\nЧтобы посмотреть отметки вне боя, введите /ash test."
+    L.ZONE_RED = "Краснеть, если бегу в куске"
+    L.ZONE_RED_TIP = "Оранжевый кусок становится красным, пока вы двигаетесь внутри него: выстрел уже задерживается, остановитесь. Как только вы встали, он снова оранжевый.\n\nЕсли остановиться до куска, красного вы не увидите."
     L.STAND = "Сколько стоять"
     L.STAND_TIP = "Длина оранжевого куска. Если выстрел опаздывает, хотя вы остановились прямо перед ним, увеличьте её.\n\nГалочка «Подстраивать длину» ниже двигает её сама; то, что вы поставите вручную, станет новой точкой отсчёта."
     L.LEARN = "Подстраивать длину"

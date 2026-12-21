@@ -2,9 +2,10 @@
 --
 -- Most rows are Blizzard's ready-made ones. The two signals are Blizzard's
 -- "checkbox with a list" row: the list greys out by itself while the checkbox
--- is off. The rows under a checkbox ("How early", "Fit to my reaction" and
--- "Only when I run" under the stop signal, "Only when I run" under the shot
--- signal, "How often" under the statistics after fights) are our own
+-- is off. The rows under a checkbox ("Turn red while I run in it" under the
+-- zone, "How early", "Fit to my reaction" and "Only when I run" under the stop
+-- signal, "Only when I run" under the shot signal, "How often" under the
+-- statistics after fights) are our own
 -- (Options.xml), not Blizzard's rows tied to the checkbox:
 --   * Blizzard ties a row to a checkbox with initializer:SetParentInitializer,
 --     and the settings search reads that link outside its protected call
@@ -225,7 +226,8 @@ local function build()
     end
 
     section(L.SECTION_BAR)
-    checkbox("zone", L.ZONE, L.ZONE_TIP)
+    local zone = checkbox("zone", L.ZONE, L.ZONE_TIP)
+    child("AutoShotHelperChildCheckboxTemplate", zone, register("zoneRed", L.ZONE_RED), L.ZONE_RED_TIP)
     slider("standMs", L.STAND, L.STAND_TIP, ns.STAND_MIN, ns.STAND_MAX, 10, L.MS, ns.ForgetSamples)
     -- Stops are kept with the delay taken out only while it is added.
     checkbox("addLatency", L.LATENCY, L.LATENCY_TIP, ns.ForgetSamples)
