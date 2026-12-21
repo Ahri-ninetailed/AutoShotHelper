@@ -144,10 +144,22 @@ local function snapped(units, minPixels)
     return pixels * unitsPerPixel
 end
 
+-- The range strip takes the same share of the bar's height at any Edit Mode
+-- height: 3 units on the standard bar (22 units inside its frame), about one
+-- pixel on the lowest one (7 units), where 3 units covered half the bar.
+local STRIP_UNITS, STANDARD_HEIGHT = 3, 22
+local stripForHeight
+
 local function sizeLines()
     zoneLine:SetWidth(snapped(2, 2))
     signalLine:SetWidth(snapped(1, 2))
-    rangeStrip:SetHeight(snapped(3, 2))
+    local height = canvas:GetHeight()
+    stripForHeight = height
+    local units = STRIP_UNITS
+    if readable(height, "number") and height > 0 then
+        units = math.min(STRIP_UNITS, height * STRIP_UNITS / STANDARD_HEIGHT)
+    end
+    rangeStrip:SetHeight(snapped(units, 1))
 end
 
 local function hideMarks()
@@ -259,7 +271,11 @@ local function outOfReach()
 end
 
 local function updateRange()
-    rangeStrip:SetShown(not editMode and db.range and outOfReach())
+    local show = not editMode and db.range and outOfReach()
+    if show and canvas:GetHeight() ~= stripForHeight then
+        sizeLines() -- the bar got its height or was made lower or taller
+    end
+    rangeStrip:SetShown(show)
 end
 
 ---------------------------------------------------------------------------

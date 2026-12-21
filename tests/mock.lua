@@ -16,6 +16,7 @@ local function region(kind)
   function m.SetWidth(s, w) assert(type(w) == "number"); s.width = w end
   function m.GetWidth(s) return s.width or 0 end
   function m.SetHeight(s, h) s.height = h end
+  function m.GetHeight(s) return s.height or 0 end
   function m.SetPoint(s, ...) s.points[#s.points + 1] = { ... } end
   function m.SetAllPoints(s, o) s.all = o end
   function m.ClearAllPoints(s) s.points = {} end

@@ -113,6 +113,13 @@ L.execute('fire("PLAYER_SWING",2,2)')
 check(L,'math.abs(cl.width-2*px/0.5)<1e-9 and math.abs(zl.width-2*px/0.5)<1e-9 and cl.shown','half size: both lines still 2 px')
 L.execute('T.scale=0.3; fire("PLAYER_SWING",2,2)'); check(L,'math.abs(cl.width*0.3/px-2)<1e-9','tiny bar: 2 px')
 L.execute('T.scale=2; fire("PLAYER_SWING",2,2)'); check(L,'math.abs(cl.width*2/px-3)<1e-9 and math.abs(zl.width*2/px-6)<1e-9','big bar: lines grow with it')
+# the range strip keeps its share of a low bar (Edit Mode height)
+L=world(); L.execute('for _,f in ipairs(T.frames) do if f.parent==SwingTimerRangedFrame then rf=f end end; strip=rf.textures[1]; px=768/1080; T.bar.height=22; T.callbacks["EditMode.Enter"](); T.callbacks["EditMode.Exit"]()')
+check(L,'math.abs(strip.height-4*px)<1e-9','standard height: strip unchanged, 3 units')
+L.execute('T.bar.height=7; T.callbacks["EditMode.Enter"](); T.callbacks["EditMode.Exit"]()'); check(L,'math.abs(strip.height-1*px)<1e-9','lowest bar: strip is one pixel')
+L.execute('T.bar.height=13; fire("PLAYER_SWING",2,2)'); check(L,'math.abs(strip.height-2*px)<1e-9','classic height: two pixels')
+L.execute('T.bar.height=52; fire("PLAYER_SWING",2,2)'); check(L,'math.abs(strip.height-4*px)<1e-9','tall bar: never thicker than 3 units')
+L.execute('T.target=true; T.inRange=false; T.bar.height=7; rf.scripts.OnUpdate(rf,0.1)'); check(L,'strip.shown and math.abs(strip.height-1*px)<1e-9','height changed while out of reach: resized when shown')
 # ---- how late the shot was
 FIND = 'for _,f in ipairs(T.frames) do if f.parent==SwingTimerRangedFrame then rf=f end end; late=rf.fontStrings[1]'
 L=world(); L.execute(FIND)
