@@ -10,6 +10,7 @@ local L = {
     OPTIONS_COMBAT = "the options window can be opened after the fight.",
     MINIMAP_HINT = "Click: options",
     LEARNED = "Stand-still time %d ms → %d ms: this fits your last %d stops better.",
+    LEARNED_LEAD = "How early %d ms → %d ms: this fits how soon you stop after the signal (last %d stops).",
 
     -- Options: bar
     SECTION_BAR = "Bar",
@@ -18,7 +19,7 @@ local L = {
     STAND = "Stand-still time",
     STAND_TIP = "How long the orange part lasts. If your shots come late even though you stop right before it, make it longer.",
     LEARN = "Learn from my shots",
-    LEARN_TIP = "After each fight the addon checks your recent stops: how long before the shot you stopped and whether the shot came on time. If they show that a different stand-still time fits you better, it moves the time a little: by at most 50 ms per fight, and only when several stops agree.\n\nOnly stops after running count. A stop does not count if an error, a spell, a stun or a change of attack speed could have delayed the shot. Moving the slider by hand or switching the network delay makes the addon forget the old stops.",
+    LEARN_TIP = "After each fight the addon checks your recent stops: how long before the shot you stopped and whether the shot came on time. If they show that a different stand-still time fits you better, it moves the time a little: by at most 50 ms per fight, and only when several stops agree.\n\nOnly stops after running count. A stop does not count if an error, a spell, a stun or a change of attack speed could have delayed the shot. Moving the slider by hand or switching the network delay makes the addon forget the old stops.\n\nThe same checkbox lets the addon fit \"How early\" of the stop signal to how quickly you react to it: see that setting's tip.",
     LATENCY = "Add network delay",
     LATENCY_TIP = "Makes the orange part longer by your current delay to the game server.",
     RANGE = "Warn when out of reach",
@@ -37,7 +38,7 @@ local L = {
     VOLUME = "Volume",
     VOLUME_TIP = "Volume of both signals; a signal plays when you move the slider.\n\nThe game never plays a sound louder than its Master volume. To make the signal stand out, lower the game's Sound Effects and Music volume in Options > Audio: this addon's sounds do not depend on them.",
     LEAD = "How early",
-    LEAD_TIP = "How long before the orange part the stop signal plays. A thin line on the bar shows the moment. If you do not manage to stop in time, make it longer.\n\nOn a very fast bow there may be no room for it after the shot; then it does not play.",
+    LEAD_TIP = "How long before the orange part the stop signal plays. A thin line on the bar shows the moment. If you do not manage to stop in time, make it longer.\n\nWith \"Learn from my shots\" on, the addon sets it for you. It notes how soon after the signal you stop while running, and after each fight moves this time so that about 8 stops out of 10 come before the orange part: by at most 50 ms per fight, between 150 and 600 ms, once it has 10 stops. Stops by a stun or a spell do not count. Moving the slider by hand makes it forget the old stops.\n\nIt never plays sooner than 0.25 s after the previous shot: on a fast bow it comes then, and if that is already inside the orange part, it does not play.",
     MOVING_ONLY = "Only while moving",
     MOVING_ONLY_TIP = "Play the stop signal only if you are moving at that moment: if you are already standing, there is nothing to stop.",
 
@@ -86,6 +87,7 @@ if GetLocale() == "ruRU" then
     L.OPTIONS_COMBAT = "окно настроек можно открыть после боя."
     L.MINIMAP_HINT = "Нажмите: настройки"
     L.LEARNED = "«Сколько стоять»: %d мс → %d мс, так лучше подходит к вашим последним остановкам (%d)."
+    L.LEARNED_LEAD = "«Насколько раньше»: %d мс → %d мс, так лучше подходит к тому, как быстро вы останавливаетесь после сигнала (последние остановки: %d)."
 
     L.SECTION_BAR = "Полоса"
     L.ZONE = "Отмечать, когда стоять"
@@ -93,7 +95,7 @@ if GetLocale() == "ruRU" then
     L.STAND = "Сколько стоять"
     L.STAND_TIP = "Длина оранжевого куска. Если выстрел опаздывает, хотя вы остановились прямо перед ним, увеличьте её."
     L.LEARN = "Подстраивать под мои выстрелы"
-    L.LEARN_TIP = "После каждого боя аддон смотрит на ваши последние остановки: за сколько до выстрела вы остановились и вышел ли выстрел вовремя. Если по ним видно, что вам подходит другое время, аддон немного его сдвигает: не больше чем на 50 мс за бой и только если это подтверждают несколько остановок.\n\nСчитаются только остановки после бега. Остановка не считается, если выстрел могли задержать ошибка, заклинание, оглушение или смена скорости атаки. Если сдвинуть ползунок вручную или переключить учёт задержки сети, аддон забудет старые остановки."
+    L.LEARN_TIP = "После каждого боя аддон смотрит на ваши последние остановки: за сколько до выстрела вы остановились и вышел ли выстрел вовремя. Если по ним видно, что вам подходит другое время, аддон немного его сдвигает: не больше чем на 50 мс за бой и только если это подтверждают несколько остановок.\n\nСчитаются только остановки после бега. Остановка не считается, если выстрел могли задержать ошибка, заклинание, оглушение или смена скорости атаки. Если сдвинуть ползунок вручную или переключить учёт задержки сети, аддон забудет старые остановки.\n\nЭта же галочка подстраивает «Насколько раньше» у сигнала «остановись» под то, как быстро вы на него реагируете: подробнее в подсказке к этой настройке."
     L.LATENCY = "Добавлять задержку сети"
     L.LATENCY_TIP = "Удлиняет оранжевый кусок на вашу текущую задержку до сервера игры."
     L.RANGE = "Предупреждать о дистанции"
@@ -111,7 +113,7 @@ if GetLocale() == "ruRU" then
     L.VOLUME = "Громкость"
     L.VOLUME_TIP = "Громкость обоих сигналов; при движении ползунка сигнал проигрывается.\n\nИгра не играет звук громче своей общей громкости. Чтобы сигнал выделялся, убавьте в игре громкость звуковых эффектов и музыки (в настройках игры, раздел звука): на звуки этого аддона они не влияют."
     L.LEAD = "Насколько раньше"
-    L.LEAD_TIP = "За сколько до оранжевого куска звучит сигнал «остановись». Этот момент отмечен на полосе тонкой линией. Если не успеваете остановиться, увеличьте.\n\nНа очень быстром луке после выстрела может не остаться для него места; тогда он не звучит."
+    L.LEAD_TIP = "За сколько до оранжевого куска звучит сигнал «остановись». Этот момент отмечен на полосе тонкой линией. Если не успеваете остановиться, увеличьте.\n\nЕсли включено «Подстраивать под мои выстрелы», аддон ставит это время сам. Он замечает, через сколько после сигнала вы останавливаетесь на бегу, и после каждого боя сдвигает время так, чтобы примерно 8 остановок из 10 приходились до оранжевого куска: не больше чем на 50 мс за бой, от 150 до 600 мс и не раньше, чем наберётся 10 остановок. Остановки из-за оглушения или заклинания не считаются. Если сдвинуть ползунок вручную, аддон забудет старые остановки.\n\nОн никогда не звучит раньше чем через 0,25 с после предыдущего выстрела: на быстром луке он звучит тогда, а если это уже внутри оранжевого куска, не звучит вовсе."
     L.MOVING_ONLY = "Только на бегу"
     L.MOVING_ONLY_TIP = "Подавать сигнал, только если в этот момент вы двигаетесь: если вы уже стоите, останавливаться не нужно."
 

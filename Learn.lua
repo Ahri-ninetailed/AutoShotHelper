@@ -6,6 +6,9 @@
 -- apart. After each fight the stand-still time moves (at most MAX_STEP_MS) to
 -- the value that best agrees with the last MAX_SAMPLES stops, but only when
 -- several stops speak for it: one odd stop must not move it.
+--
+-- "How early" is fitted the same way to the player's reaction: how soon after
+-- the stop signal they stop. It moves so that most stops come before the zone.
 
 local _, ns = ...
 local L = ns.L
@@ -28,9 +31,24 @@ local MIN_GAIN = 3
 -- longest that was late): the network delay jitters from shot to shot.
 local MARGIN_MS = 20
 
+-- Only stops that came this long after the stop signal, while running when it
+-- played, are reactions to it: sooner, the player was stopping anyway; later,
+-- they kept running on purpose.
+local REACT_MIN, REACT_MAX = 0.1, 0.8
+local REACT_SAMPLES, REACT_MIN_SAMPLES = 20, 10
+-- The signal comes early enough for this share of the reactions.
+local REACT_SHARE = 0.8
+-- Learning keeps "How early" within these (ms). The top one also stops a
+-- runaway if the player stops at the orange zone rather than at the sound.
+ns.LEAD_LEARN_MIN, ns.LEAD_LEARN_MAX = 150, 600
+-- A smaller difference is noise.
+local LEAD_DEADBAND_MS = 20
+
 local events = CreateFrame("Frame")
 local handlers = {}
-local cycle -- the time between two shots: duration, deadline, latency, moved, stoppedAt, leftLate, spoiled
+-- The time between two shots: duration, deadline, latency, moved, stoppedAt,
+-- leftLate, spoiled; signalAt and reaction for the stop signal, forcedStop.
+local cycle
 -- autoRepeat is nil until the game says (see Core.lua).
 local moving, autoRepeat = false, nil
 
@@ -50,6 +68,15 @@ local function record(leadMs, late)
     local samples = ns.db.samples
     samples[#samples + 1] = { ms = math.floor(leadMs + 0.5), late = late }
     while #samples > MAX_SAMPLES do table.remove(samples, 1) end
+end
+
+-- A stun or a spell with a cast time stops the player too: not a reaction.
+local function noteReaction(c)
+    if not (ns.db.learn and autoRepeat and c.reaction and not c.forcedStop) then return end
+    if c.reaction < REACT_MIN or c.reaction > REACT_MAX then return end
+    local reactions = ns.db.reactions
+    reactions[#reactions + 1] = math.floor(c.reaction * 1000 + 0.5)
+    while #reactions > REACT_SAMPLES do table.remove(reactions, 1) end
 end
 
 -- What the last cycle tells, now that its shot has come. nextDuration is the
@@ -118,10 +145,37 @@ local function adjust()
     ns.Say(L.LEARNED:format(current, target, #db.samples))
 end
 
+-- The "How early" that leaves time for REACT_SHARE of the reactions.
+function ns.WantedLeadMs(reactions)
+    local sorted = {}
+    for i, ms in ipairs(reactions) do sorted[i] = ms end
+    table.sort(sorted)
+    local ms = math.ceil(sorted[math.ceil(#sorted * REACT_SHARE)] / STEP_MS) * STEP_MS
+    return math.max(ns.LEAD_LEARN_MIN, math.min(ns.LEAD_LEARN_MAX, ms))
+end
+
+local function adjustLead()
+    local db = ns.db
+    if not db.learn or #db.reactions < REACT_MIN_SAMPLES then return end
+    local current = db.leadMs
+    local wanted = ns.WantedLeadMs(db.reactions)
+    if math.abs(wanted - current) < LEAD_DEADBAND_MS then return end
+    local target = math.max(current - MAX_STEP_MS, math.min(current + MAX_STEP_MS, wanted))
+    db.leadMs = target
+    ns.Refresh()
+    ns.Say(L.LEARNED_LEAD:format(current, target, #db.reactions))
+end
+
+-- Called by Core.lua when the stop signal plays.
+function ns.StopSignalPlayed()
+    if cycle and moving then cycle.signalAt = GetTime() end
+end
+
 function handlers.PLAYER_SWING(duration, swingType)
     if not readable(swingType, "number") or swingType ~= RANGED then return end
     if autoRepeat == nil then autoRepeat = true end
     local now = GetTime()
+    if cycle then noteReaction(cycle) end
     judge(now, duration)
     if readable(duration, "number") and duration > 0 then
         cycle = { duration = duration, deadline = now + duration, latency = latencySeconds(), moved = moving }
@@ -145,7 +199,11 @@ end
 
 function handlers.PLAYER_STOPPED_MOVING()
     moving = false
-    if cycle then cycle.stoppedAt = GetTime() end
+    if not cycle then return end
+    local now = GetTime()
+    cycle.stoppedAt = now
+    -- The first stop after the stop signal is the reaction to it.
+    if cycle.signalAt and not cycle.reaction then cycle.reaction = now - cycle.signalAt end
 end
 
 -- The first shot after switching Auto Shot on comes after its own wind-up.
@@ -164,22 +222,33 @@ end
 local function spoil()
     if cycle then cycle.spoiled = true end
 end
+-- A stun or a spell with a cast time also stops the player: no reaction then.
+local function forceStop()
+    if cycle then cycle.spoiled, cycle.forcedStop = true, true end
+end
 -- A spell ID the client hides counts as another spell: it must not be compared.
 local function spoilByCast(_, _, spellID)
     if not readable(spellID, "number") or spellID ~= AUTO_SHOT then spoil() end
 end
+local function forceStopByCast(_, _, spellID)
+    if not readable(spellID, "number") or spellID ~= AUTO_SHOT then forceStop() end
+end
 handlers.UI_ERROR_MESSAGE = spoil
-handlers.UNIT_SPELLCAST_START = spoilByCast
-handlers.UNIT_SPELLCAST_CHANNEL_START = spoilByCast
+handlers.UNIT_SPELLCAST_START = forceStopByCast
+handlers.UNIT_SPELLCAST_CHANNEL_START = forceStopByCast
 handlers.UNIT_SPELLCAST_SUCCEEDED = spoilByCast
-handlers.LOSS_OF_CONTROL_ADDED = spoil
-handlers.PLAYER_CONTROL_LOST = spoil
+handlers.LOSS_OF_CONTROL_ADDED = forceStop
+handlers.PLAYER_CONTROL_LOST = forceStop
 
 function handlers.WEAPON_SLOT_CHANGED() cycle = nil end
-function handlers.PLAYER_REGEN_ENABLED() adjust() end
+function handlers.PLAYER_REGEN_ENABLED()
+    adjust()
+    adjustLead()
+end
 
 function ns.StartLearning()
     if type(ns.db.samples) ~= "table" then ns.db.samples = {} end
+    if type(ns.db.reactions) ~= "table" then ns.db.reactions = {} end
     local speed = GetUnitSpeed("player")
     moving = readable(speed, "number") and speed > 0
     -- pcall: an event this client does not know must not stop the others.
@@ -196,4 +265,9 @@ end
 -- Called when the player sets the time by hand: old stops no longer count.
 function ns.ForgetSamples()
     if ns.db then ns.db.samples = {} end
+end
+
+-- The same for "How early".
+function ns.ForgetReactions()
+    if ns.db then ns.db.reactions = {} end
 end

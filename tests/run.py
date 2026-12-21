@@ -159,7 +159,8 @@ end
 function begin() T.latency = 70; fire("START_AUTOREPEAT_SPELL"); fire("PLAYER_SWING", 2.05, 2) end
 """
 def lworld(pre=''):
-    L=world(pre=pre); L.execute(CYCLE); L.execute('begin()'); return L
+    # The stop signal off: these checks are about the zone, not "How early".
+    L=world(pre=pre); L.execute('NS.db.sound=false'); L.execute(CYCLE); L.execute('begin()'); return L
 L=lworld()
 check(L,'NS.db.learn==true and #NS.db.samples==0','learning on by default, no stops yet')
 L.execute('for i=1,8 do cycle(0.83, 0.02) end; n=#T.prints; fire("PLAYER_REGEN_ENABLED")')
@@ -211,9 +212,10 @@ L=world(); L.execute(CYCLE); L.execute('T.latency=70; fire("PLAYER_SWING", 2.05,
 # a very fast bow: no stop signal at the moment of the shot
 L=world(); L.execute('zone,cl=T.bar.textures[1],T.bar.textures[3]; fire("START_AUTOREPEAT_SPELL"); fire("PLAYER_SWING",0.8,2); step(0.05)')
 check(L,'#T.sounds==0 and not cl.shown and zone.shown','0.8 s cycle, zone 0.75 + 0.25 early: no signal, no line')
-L.execute('step(0.8); NS.db.shotSound=true; fire("PLAYER_SWING",1.2,2); step(1.25)'); check(L,'#T.sounds==1 and T.sounds[1].kit==1212','1.2 s: the signal would come 0.2 s after the shot: only the shot sound')
+L.execute('step(0.8); NS.db.shotSound=true; t0=T.now; fire("PLAYER_SWING",1.2,2); step(1.25)'); check(L,'#T.sounds==2 and T.sounds[1].kit==1212 and T.sounds[2].kit==120 and math.abs(T.sounds[2].at-(t0+0.25))<0.02','1.2 s: the signal would come 0.2 s after the shot: it comes 0.25 s after it instead')
 L.execute('t1=T.now; fire("PLAYER_SWING",1.3,2); step(0.1)'); check(L,'cl.shown','1.3 s: room for the signal, line shown')
-L.execute('step(1.25)'); check(L,'#T.sounds==3 and T.sounds[3].kit==120 and math.abs(T.sounds[3].at-(t1+0.3))<0.02','1.3 s: signal 0.3 s after the shot')
+L.execute('step(1.25)'); check(L,'#T.sounds==4 and T.sounds[4].kit==120 and math.abs(T.sounds[4].at-(t1+0.3))<0.02','1.3 s: signal 0.3 s after the shot')
+L.execute('NS.db.leadMs=600; NS.Refresh(); t2=T.now; fire("PLAYER_SWING",1.3,2); step(1.25)'); check(L,'#T.sounds==6 and T.sounds[6].kit==120 and math.abs(T.sounds[6].at-(t2+0.25))<0.02','How early 600 on a 1.3 s bow: 0.25 s after the shot, not silent')
 # Auto Shot turned off while the zone waits for the shot
 L=world(); L.execute('zone=T.bar.textures[1]; fire("START_AUTOREPEAT_SPELL"); fire("PLAYER_SWING",2,2); step(2.1)'); check(L,'zone.shown','waiting for the shot')
 L.execute('fire("STOP_AUTOREPEAT_SPELL"); step(0.02)'); check(L,'not zone.shown','Auto Shot off: no shot is coming, zone goes at once')
@@ -245,6 +247,49 @@ L.execute('T.opened=nil; T.combat=true; T.dbicon.broker.OnClick(nil,"LeftButton"
 L.execute('tt={lines={}}; function tt:AddLine(t) self.lines[#self.lines+1]=t end; T.dbicon.broker.OnTooltipShow(tt)'); check(L,'#tt.lines==2','tooltip')
 L=world(pre='AutoShotHelperDB={version=2, minimap={hide=true}}'); check(L,'not T.dbicon.shown.AutoShotHelper and not T.dbicon.compartment.AutoShotHelper','saved choice kept after reload')
 L=world(pre='T.compartmentAvailable=false'); check(L,'T.settings.AutoShotHelper_addonMenu==nil and T.settings.AutoShotHelper_minimapButton~=nil','no menu option without the game menu')
+
+# ---- learning "How early" from the reaction to the stop signal
+# Zone 700 + 70 ms latency; the signal plays leadMs before it. react(r): run,
+# stop r seconds after the signal, shot on time.
+REACT = """
+function signalLead() return NS.db.standMs / 1000 + 0.07 + NS.db.leadMs / 1000 end
+function react(r, opts) cycle(signalLead() - r, 0.02, opts) end
+function said(text) for _, line in ipairs(T.prints) do if line:find(text, 1, true) then return true end end return false end
+"""
+def rworld(pre=''):
+    L=world(pre=pre); L.execute(CYCLE); L.execute(REACT); L.execute('begin()'); return L
+L=rworld(); check(L,'NS.db.leadMs==250 and #NS.db.reactions==0','no reactions yet')
+L.execute('for i=1,9 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")')
+check(L,'#NS.db.reactions==9 and NS.db.reactions[1]==400 and NS.db.leadMs==250','9 reactions recorded (400 ms), not enough yet')
+L.execute('react(0.4); fire("PLAYER_REGEN_ENABLED")')
+check(L,'NS.db.leadMs==300 and said("How early 250 ms → 300 ms")','10: the signal comes earlier, at most 50 ms per fight, with a message')
+L.execute('fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==350','next fight: next step')
+L.execute('fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==400','reaches the reaction')
+L.execute('fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==400 and not said("400 ms → ")','stays there')
+L.execute('k=#NS.db.reactions; for i=1,3 do react(0.4) end'); check(L,'#NS.db.reactions==k+3 and NS.db.reactions[#NS.db.reactions]==400','the same reaction from an earlier signal: still 400, no runaway')
+# what is not a reaction
+L=rworld(); L.execute('react(0.05); react(0.9)'); check(L,'#NS.db.reactions==0','stopping anyway (under 0.1 s) or running on (over 0.8 s): not counted')
+L.execute('react(0.3, {event="LOSS_OF_CONTROL_ADDED"}); react(0.3, {event="PLAYER_CONTROL_LOST"}); react(0.3, {cast=2643})'); check(L,'#NS.db.reactions==0','stun, lost control or a cast: not counted')
+L.execute('react(0.3, {instant=3044}); react(0.3, {error=true}); react(0.3, {cast=75})'); check(L,'#NS.db.reactions==3','instant spell, facing error or Auto Shot itself: still a reaction')
+L.execute('k=#NS.db.reactions; step(2.05); fire("PLAYER_SWING", 2.05, 2)'); check(L,'#NS.db.reactions==k','standing at the signal: nothing to measure')
+L.execute('step(0.2); T.speed=7; fire("PLAYER_STARTED_MOVING"); step(1.83); fire("PLAYER_SWING", 2.05, 2); T.speed=0; fire("PLAYER_STOPPED_MOVING"); step(2.05); fire("PLAYER_SWING", 2.05, 2)'); check(L,'#NS.db.reactions==k','running through the shot: the stop belongs to no signal')
+L.execute('fire("STOP_AUTOREPEAT_SPELL"); react(0.3)'); check(L,'#NS.db.reactions==k','Auto Shot off: not counted')
+L=rworld(); L.execute('T.settings.AutoShotHelper_sound:SetValue(false); for i=1,12 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'#NS.db.reactions==0 and NS.db.leadMs==250','stop signal off: nothing to react to')
+L=rworld(); L.execute('T.settings.AutoShotHelper_learn:SetValue(false); for i=1,12 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'#NS.db.reactions==0 and NS.db.leadMs==250','learning off')
+L=rworld(); L.execute('T.settings.AutoShotHelper_movingOnly:SetValue(true); for i=1,10 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==300','"only while moving" works with it')
+L.execute('for i=1,30 do react(0.4) end'); check(L,'#NS.db.reactions==20','only the last 20 kept')
+L.execute('T.settings.AutoShotHelper_leadMs:SetValue(500)'); check(L,'#NS.db.reactions==0 and NS.db.leadMs==500','slider by hand forgets the reactions')
+# the rule itself
+L=world()
+L.execute('function rep(v,n,t) t=t or {} for i=1,n do t[#t+1]=v end return t end')
+check(L,'NS.WantedLeadMs(rep(200,8,rep(700,2)))==200','8 of 10 in time: two slow ones do not move it')
+check(L,'NS.WantedLeadMs(rep(200,7,rep(700,3)))==600','three slow ones of 10: earlier, but never over 600')
+check(L,'NS.WantedLeadMs(rep(120,10))==150 and NS.WantedLeadMs(rep(333,10))==340','at least 150; rounded up to 10 ms')
+L.execute("""me={} for _,v in ipairs({110,110,110,120,130,130,130,140,150,170,170,170,180,180,210,210,230,230,240,250,260,260,270,290,290,290,290,300,310,330,370,370,370,370,380,380,380,380,410,440,440,440,450,510,530,600,640,700}) do me[#me+1]=v end""")
+check(L,'NS.WantedLeadMs(me)==410','the user\'s 48 reactions from 2026-12-21: 410 ms')
+L=rworld(pre='AutoShotHelperDB={standMs=700, leadMs=260}'); L.execute('for i=1,10 do react(0.25) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==260','a 10 ms difference is noise: no change')
+L=world(pre='AutoShotHelperDB={standMs=700, reactions="x"}'); check(L,'type(NS.db.reactions)=="table"','bad saved reactions fixed')
+check(L,'T.inits.AutoShotHelper_leadMs.data.options.steps==100','How early moves in 10 ms steps')
 R=world(loc='ruRU'); E=world()
 R.execute('keys={} for k,v in pairs(NS.L) do keys[#keys+1]=k..type(v) end for k in pairs(NS.L.SOUNDS) do keys[#keys+1]="s."..k end table.sort(keys) K=table.concat(keys,",")')
 E.execute('keys={} for k,v in pairs(NS.L) do keys[#keys+1]=k..type(v) end for k in pairs(NS.L.SOUNDS) do keys[#keys+1]="s."..k end table.sort(keys) K=table.concat(keys,",")')

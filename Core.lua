@@ -13,7 +13,7 @@ local RANGED = SWING_TYPES.Ranged or 2
 local RANGE_INTERVAL = 0.05
 local MAX_LATENCY_MS = 400
 -- The stop signal must come clearly after the shot that begins the cycle: on
--- a very fast bow it would otherwise sound together with that shot.
+-- a fast bow it would otherwise sound together with that shot.
 local MIN_SIGNAL_GAP = 0.25
 -- A shot that has not come by the end of the bar is waited for this long
 -- with the zone still shown: stand until it comes.
@@ -133,11 +133,13 @@ local function standSeconds()
 end
 
 -- When the stop signal plays, in seconds before the shot; nil when it is off
--- or the cycle is too short to leave room for it.
+-- or the cycle is too short to leave room for it. On a fast bow (or with a
+-- long "How early") it comes MIN_SIGNAL_GAP after the shot instead, as long as
+-- that is still before the zone.
 local function signalSeconds()
     if not db.sound then return nil end
-    local at = swing.stand + db.leadMs / 1000
-    if swing.duration - at < MIN_SIGNAL_GAP then return nil end
+    local at = math.min(swing.stand + db.leadMs / 1000, swing.duration - MIN_SIGNAL_GAP)
+    if at < swing.stand then return nil end
     return at
 end
 
@@ -220,7 +222,10 @@ local function updateSwing()
     local remaining = swing.deadline - GetTime()
     if not swing.warned and swing.signalAt and remaining <= swing.signalAt then
         swing.warned = true
-        if autoRepeat and (moving or not db.movingOnly) then ns.Play(db.soundKit) end
+        if autoRepeat and (moving or not db.movingOnly) then
+            ns.Play(db.soundKit)
+            if ns.StopSignalPlayed then ns.StopSignalPlayed() end
+        end
     end
     if remaining > 0 then
         if canvas and db.zone and not editMode and canvas:GetWidth() ~= swing.drawnWidth then

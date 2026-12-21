@@ -236,8 +236,10 @@ local function build()
         preview(ns.db.sound and ns.db.soundKit or ns.db.shotKit)
     end)
     local stop = signal("sound", "soundKit", L.SOUND, L.SOUND_TIP)
-    child("AutoShotHelperChildSliderTemplate", stop, register("leadMs", L.LEAD), L.LEAD_TIP,
-        sliderOptions(0, 1000, 50, L.MS))
+    -- Steps of 10 ms: learning sets values such as 410, and a coarser slider
+    -- would round them on show and count that as a change by hand.
+    child("AutoShotHelperChildSliderTemplate", stop, register("leadMs", L.LEAD, ns.ForgetReactions), L.LEAD_TIP,
+        sliderOptions(0, 1000, 10, L.MS))
     child("AutoShotHelperChildCheckboxTemplate", stop, register("movingOnly", L.MOVING_ONLY), L.MOVING_ONLY_TIP)
     signal("shotSound", "shotKit", L.SHOT, L.SHOT_TIP)
 
