@@ -73,8 +73,12 @@ ns.DEFAULTS = {
     sound = true,
     soundKit = 1212,
     volume = 100,
-    leadMs = 250,
-    movingOnly = false,
+    -- Starts a little early: a late stop costs about 0.5 s, an early one about
+    -- 0.1 s. "Fit to my reaction" moves it from there (in game it settled
+    -- between 310 and 450).
+    leadMs = 350,
+    -- Standing and shooting, a sound every two seconds would only tire.
+    movingOnly = true,
     shotSound = false,
     shotKit = 1212,
     shotMovingOnly = false,
@@ -96,6 +100,8 @@ local lateToken = 0
 -- autoRepeat is nil until the game says: after /reload in a fight Auto Shot
 -- may already be on, and START_AUTOREPEAT_SPELL does not come again.
 local moving, autoRepeat, editMode = false, nil, false
+-- True on the very first run, when there were no saved settings yet.
+local firstRun = false
 local attachFailed
 
 -- Blizzard's ranged bar and what we put on it.
@@ -473,6 +479,8 @@ end
 handlers.DISPLAY_SIZE_CHANGED = handlers.UI_SCALE_CHANGED
 
 function handlers.PLAYER_LOGIN()
+    -- Once ever: how to use it and where the options are.
+    if firstRun then ns.Say(L.WELCOME) end
     attach()
     local speed = GetUnitSpeed("player")
     moving = readable(speed, "number") and speed > 0
@@ -490,6 +498,7 @@ function handlers.PLAYER_LOGIN()
 end
 
 local function start()
+    firstRun = AutoShotHelperDB == nil
     AutoShotHelperDB = AutoShotHelperDB or {}
     db = AutoShotHelperDB
     ns.db = db

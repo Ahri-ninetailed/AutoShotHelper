@@ -3,6 +3,7 @@ local _, ns = ...
 local L = {
     -- Chat messages
     HUNTER_ONLY = "this addon works on hunters only.",
+    WELCOME = "stand still while the bar is in the orange part; when you run, a sound warns you a little before it. Options: /ash or the minimap button.",
     BAR_OFF = "Blizzard's swing bars are turned off, so the marks are not shown (the sounds still work). Turn them on in the game's Options > Advanced Options > Swing Timer.",
     BAR_MISSING = "Blizzard's ranged swing bar was not found, so the marks cannot be shown.",
     OPTIONS_FAILED = "could not create the options window: ",
@@ -105,6 +106,7 @@ local L = {
 
 if GetLocale() == "ruRU" then
     L.HUNTER_ONLY = "аддон работает только на охотнике."
+    L.WELCOME = "стойте, пока полоса в оранжевом куске; если бежите, звук предупредит заранее. Настройки: /ash или кнопка у миникарты."
     L.BAR_OFF = "полосы атаки Blizzard выключены, поэтому отметок не видно (звуки работают). Включите их в настройках игры: расширенные настройки (Advanced Options), Swing Timer."
     L.BAR_MISSING = "полоса дальнего боя Blizzard не найдена, поэтому отметок не будет."
     L.OPTIONS_FAILED = "не удалось создать окно настроек: "

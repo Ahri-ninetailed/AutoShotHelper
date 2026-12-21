@@ -8,7 +8,7 @@ def rd(p): return io.open(p,encoding='utf-8').read()
 mock=rd(os.path.join(HERE,'mock.lua'))
 def world(cls='HUNTER',loc='enUS',pre='',addons=('addon',)):
     L=lupa.LuaRuntime(unpack_returned_tuples=True)
-    L.execute(mock); L.execute(rd(os.path.join(HERE,'libmock.lua'))); L.execute(f'T.class="{cls}"; T.locale="{loc}"; AutoShotHelperDB={{standMs=700}}; '+pre)
+    L.execute(mock); L.execute(rd(os.path.join(HERE,'libmock.lua'))); L.execute(f'T.class="{cls}"; T.locale="{loc}"; AutoShotHelperDB={{standMs=700, leadMs=250, movingOnly=false}}; '+pre)
     load=L.eval('function(src,name,addon,ns) local f,e=loadstring(src,name); if not f then error(e) end; f(addon,ns) end')
     if 'addon' in addons:
         ns=L.table()
@@ -86,6 +86,9 @@ L=world(pre='AutoShotHelperDB={version=2, soundKit=3175, shotKit=120, volume=100
 L=world(pre='AutoShotHelperDB={version=2, volume=500}'); check(L,'NS.db.volume==100','volume above 100 % from v0.3/0.4 clamped to 100')
 
 L=world(pre='AutoShotHelperDB=nil'); check(L,'NS.db.standMs==600 and NS.DEFAULTS.standMs==600','new player starts at 600 ms')
+check(L,'NS.db.leadMs==350 and NS.db.movingOnly==true and NS.db.soundKit==1212 and NS.db.shotSound==false','new player: How early 350 ms, the stop signal only when running, chain')
+check(L,'#T.prints==1 and T.prints[1]:find("stand still while the bar is in the orange part")~=nil and T.prints[1]:find("/ash")~=nil','first run: one welcome line')
+L2=world(pre='AutoShotHelperDB={}'); check(L2,'#T.prints==0','settings already saved (next login, or a 1.0.0 player): no welcome')
 # ---- options that depend on a checkbox
 L=world()
 check(L,'(function() for _,i in pairs(T.inits) do if i.parent or i.predicate then return false end end return true end)()','no Blizzard parent link anywhere (it taints the settings search)')
@@ -276,7 +279,7 @@ L.execute('step(0.4); fire("PLAYER_SWING",2,2)'); check(L,'late.shown and late.t
 L.execute('fire("STOP_AUTOREPEAT_SPELL"); n=#T.sounds; fire("PLAYER_SWING",2,2); step(2.1)'); check(L,'#T.sounds==n','a ranged swing after Auto Shot was turned off does not turn it back on')
 L=world(); L.execute(CYCLE); L.execute('T.latency=70; fire("PLAYER_SWING", 2.05, 2); for i=1,3 do cycle(0.83, 0.02) end'); check(L,'#NS.db.samples==3','reload in a fight: stops still counted')
 # a very fast bow: no stop signal at the moment of the shot
-L=world(pre='AutoShotHelperDB={standMs=700, soundKit=120}'); L.execute('zone,cl=T.bar.textures[1],T.bar.textures[3]; fire("START_AUTOREPEAT_SPELL"); fire("PLAYER_SWING",0.8,2); step(0.05)')
+L=world(pre='AutoShotHelperDB={standMs=700, leadMs=250, movingOnly=false, soundKit=120}'); L.execute('zone,cl=T.bar.textures[1],T.bar.textures[3]; fire("START_AUTOREPEAT_SPELL"); fire("PLAYER_SWING",0.8,2); step(0.05)')
 check(L,'#T.sounds==0 and not cl.shown and zone.shown','0.8 s cycle, zone 0.75 + 0.25 early: no signal, no line')
 L.execute('step(0.8); NS.db.shotSound=true; t0=T.now; fire("PLAYER_SWING",1.2,2); step(1.25)'); check(L,'#T.sounds==2 and T.sounds[1].kit==1212 and T.sounds[2].kit==120 and math.abs(T.sounds[2].at-(t0+0.25))<0.02','1.2 s: the signal would come 0.2 s after the shot: it comes 0.25 s after it instead')
 L.execute('t1=T.now; fire("PLAYER_SWING",1.3,2); step(0.1)'); check(L,'cl.shown','1.3 s: room for the signal, line shown')
