@@ -1,0 +1,21 @@
+Auto Shot Helper
+Copyright (c) 2026 Ahri-ninetailed. All rights reserved.
+
+This addon and its source code are protected by copyright. The source code is
+published on GitHub so that anyone can see what the addon does; publishing it
+does not grant any license to it.
+
+You may download the addon from its official CurseForge page or from the
+official GitHub releases and use it in World of Warcraft.
+
+Without prior written permission from the author you may not copy, modify,
+redistribute, republish or sell this addon or any part of its source code, and
+you may not use any part of it in other addons or software.
+
+The libraries in the Libs folder of the release (LibStub, CallbackHandler-1.0,
+LibDataBroker-1.1 and LibDBIcon-1.0) are made by other authors and keep their
+own licenses; this notice does not cover them.
+
+THE ADDON IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY ARISING FROM THE ADDON OR ITS USE.

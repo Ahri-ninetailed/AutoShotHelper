@@ -1,0 +1,99 @@
+# Auto Shot Helper
+
+**For hunters: shows on the game's own ranged swing bar when to stand still, so that Auto Shot is never late.**
+
+On WoW Forever, Auto Shot winds up at the end of each swing, and you have to stand still while it does. If you are still running, the shot comes about half a second late. Auto Shot Helper marks the moment to stop on Blizzard's Ranged Swing Timer, warns you with a sound a little before it, and learns from your own shots how long you really have to stand.
+
+*Русское описание ниже.*
+
+## Features
+
+- **Orange stand-still zone.** An orange part at the end of the game's own ranged swing bar. Run while the bar has not reached it, stand while it is inside, and move again as soon as the shot fires. The bar keeps its Edit Mode position, size and visibility; the addon only adds its marks.
+- **Network delay included.** The zone is made longer by your current delay to the game server, taken again before every shot.
+- **Learns from your shots.** Each time you run between two shots and then stand, the addon notes how long before the shot you stopped and whether the shot still came on time. After a fight it adjusts the zone if your recent stops show that a different length fits you better: at most 50 ms per fight, and only when several stops agree. Stops that an error, a spell, a stun or a change of attack speed could have spoiled are not counted. Can be turned off.
+- **Stop signal.** A sound a little before the zone begins, so that you have time to stop; a thin line on the bar marks the moment. Choose the sound and how early it plays, or let it play only while you are moving. It plays only while Auto Shot is on.
+- **Shot signal (optional).** A sound at the moment of each shot: you can run again. Off by default.
+- **Late shot number.** If a shot comes late, a red number such as **+0.42** appears above the bar for a moment: the shot came 0.42 seconds later than it could have.
+- **Out of reach warning.** A thin red strip along the bottom of the bar while Auto Shot cannot reach your target, whether it is too close or too far. The game itself decides, so the strip is exact. No strip: you can shoot.
+- **Bigger time text.** The size of the seconds on the ranged bar can be changed.
+- **Clear on any bar size.** The lines stay visible even on a bar made small in Edit Mode. In Edit Mode the marks are hidden.
+- **Minimap button** that opens the options. Button collectors such as Leatrix Plus pick it up. The addon is also in the game's addon menu at the minimap. Both can be turned off.
+- **Lightweight and safe.** Timing comes only from the game's swing event. No Blizzard functions are overridden or hooked, and nothing is written into Blizzard's frames.
+- Works only on hunters; on other characters it stays silent.
+- English and Russian.
+
+## How to use
+
+1. Turn on the game's swing bars: the addon's options have a checkbox for it (or **Options → Advanced Options → Swing Timer**).
+2. Place the **Ranged** swing bar where you like in Edit Mode.
+3. Start Auto Shot and fight: run while the bar is outside the orange zone, stop at the sound or at the zone, and stand until the shot fires.
+
+Options: **Options → AddOns → Auto Shot Helper**, the minimap button, or type `/ash` (or `/autoshothelper`). The options window does not open in combat.
+
+- **Bar:** the swing bars, the stand-still zone, its length (default 600 ms), network delay, learning, the out of reach strip, the late shot number, the time text size.
+- **Sounds:** the volume of both signals; the stop signal with its sound, how early it plays and "only while moving"; the shot signal with its sound.
+- **Minimap:** the minimap button and the entry in the addon menu.
+
+The game never plays a sound louder than its overall volume. To make the signal stand out, lower the game's Sound Effects and Music volume: the addon's sounds do not depend on them.
+
+## Installation
+
+Install it with the CurseForge app, or download the archive from [GitHub Releases](https://github.com/Ahri-ninetailed/AutoShotHelper/releases) and unpack the `AutoShotHelper` folder into `World of Warcraft\_forever_\Interface\AddOns`.
+
+Game version: **WoW Forever**.
+
+Uses LibStub, CallbackHandler, LibDataBroker and LibDBIcon for the minimap button.
+
+Source code and bug reports: [GitHub](https://github.com/Ahri-ninetailed/AutoShotHelper)
+
+License: **All Rights Reserved**. The source code is open to read, but copying, changing or republishing it requires the author's permission ([LICENSE](https://github.com/Ahri-ninetailed/AutoShotHelper/blob/main/LICENSE)).
+
+---
+
+# Auto Shot Helper (Русский)
+
+**Для охотников: показывает на собственной полосе дальнего боя игры, когда нужно стоять, чтобы автострельба не опаздывала.**
+
+В WoW Forever автоматический выстрел готовится в конце каждого цикла, и всё это время нужно стоять на месте. Если вы ещё бежите, выстрел выходит примерно на полсекунды позже. Auto Shot Helper отмечает момент остановки на полосе дальнего боя Blizzard, заранее подаёт звуковой сигнал и по вашим же выстрелам узнаёт, сколько на самом деле нужно стоять.
+
+## Возможности
+
+- **Оранжевый кусок «стой».** Оранжевая часть в конце собственной полосы дальнего боя игры. Бегите, пока полоса до неё не дошла, стойте, пока она внутри, и снова двигайтесь, как только выстрел вышел. Полоса сохраняет положение, размер и видимость из режима редактирования; аддон только добавляет свои отметки.
+- **С учётом задержки сети.** Кусок удлиняется на вашу текущую задержку до сервера игры, она берётся заново перед каждым выстрелом.
+- **Подстраивается под ваши выстрелы.** Каждый раз, когда вы бежите между выстрелами и встаёте, аддон запоминает, за сколько до выстрела вы остановились и вышел ли выстрел вовремя. После боя он меняет длину куска, если ваши последние остановки показывают, что вам подходит другая: не больше чем на 50 мс за бой и только если это подтверждают несколько остановок. Остановки, которые могли испортить ошибка, заклинание, оглушение или смена скорости атаки, не считаются. Можно отключить.
+- **Сигнал «остановись».** Звук чуть раньше оранжевого куска, чтобы вы успели остановиться; этот момент отмечен на полосе тонкой линией. Можно выбрать звук и насколько раньше он звучит или включить его только на бегу. Звучит, только пока включена автострельба.
+- **Сигнал выстрела (по желанию).** Звук в момент каждого выстрела: можно снова бежать. По умолчанию выключен.
+- **Цифра опоздания.** Если выстрел опоздал, над полосой на мгновение появляется красная цифра, например **+0.42**: выстрел вышел на 0,42 секунды позже, чем мог.
+- **Цель вне досягаемости.** Тонкая красная полоска по низу полосы, пока автострельба не достаёт до цели: она слишком близко или слишком далеко. Решает сама игра, поэтому полоска точная. Полоски нет: можно стрелять.
+- **Крупнее цифры времени.** Размер секунд на полосе дальнего боя можно изменить.
+- **Видно на полосе любого размера.** Линии не пропадают, даже если полосу уменьшить в режиме редактирования. В самом режиме редактирования отметки скрыты.
+- **Кнопка у миникарты**, которая открывает настройки. Сборщики кнопок вроде Leatrix Plus её подбирают. Аддон есть и в игровом меню аддонов у миникарты. И то и другое можно отключить.
+- **Лёгкий и безопасный.** Время берётся только из события игры о выстреле. Функции Blizzard не переопределяются и не перехватываются, в рамки Blizzard ничего не записывается.
+- Работает только на охотнике; на других персонажах молчит.
+- Английский и русский языки.
+
+## Как пользоваться
+
+1. Включите полосы атаки игры: для этого в настройках аддона есть галочка (или в настройках игры: **Options → Advanced Options → Swing Timer**).
+2. Поставьте полосу **Ranged** (дальний бой) куда удобно в режиме редактирования.
+3. Включите автострельбу и деритесь: бегайте, пока полоса вне оранжевого куска, останавливайтесь по сигналу или на оранжевом и стойте до выстрела.
+
+Настройки: **Настройки → AddOns → Auto Shot Helper**, кнопка у миникарты или команда `/ash` (или `/autoshothelper`). В бою окно настроек не открывается.
+
+- **Полоса:** полосы атаки, оранжевый кусок, его длина (по умолчанию 600 мс), задержка сети, подстройка, полоска «вне досягаемости», цифра опоздания, размер цифр времени.
+- **Звуки:** громкость обоих сигналов; сигнал «остановись» с выбором звука, «насколько раньше» и «только на бегу»; сигнал выстрела с выбором звука.
+- **Миникарта:** кнопка у миникарты и пункт в меню аддонов.
+
+Игра не играет звук громче своей общей громкости. Чтобы сигнал выделялся, убавьте в игре громкость звуковых эффектов и музыки: на звуки аддона они не влияют.
+
+## Установка
+
+Через приложение CurseForge или скачайте архив из [GitHub Releases](https://github.com/Ahri-ninetailed/AutoShotHelper/releases) и распакуйте папку `AutoShotHelper` в `World of Warcraft\_forever_\Interface\AddOns`.
+
+Версия игры: **WoW Forever**.
+
+Для кнопки у миникарты используются LibStub, CallbackHandler, LibDataBroker и LibDBIcon.
+
+Исходный код и сообщения об ошибках: [GitHub](https://github.com/Ahri-ninetailed/AutoShotHelper)
+
+Лицензия: **все права защищены** (All Rights Reserved). Исходный код открыт для чтения, но копировать, изменять или выкладывать его можно только с разрешения автора ([LICENSE](https://github.com/Ahri-ninetailed/AutoShotHelper/blob/main/LICENSE)).

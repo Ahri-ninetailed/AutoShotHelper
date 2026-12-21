@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: Auto Shot Helper
+## IconTexture: Interface\Icons\INV_Weapon_Bow_07
+## Notes: For hunters: marks on Blizzard's own ranged swing bar when to stand still for Auto Shot, learns the right time from your own shots, plays a warning sound and shows the range. /ash
+## Notes-ruRU: Для охотников: отмечает на полосе дальнего боя Blizzard, когда нужно стоять ради автострельбы, подстраивает это время под ваши выстрелы, подаёт звуковой сигнал и показывает дистанцию. /ash
+## Category: Combat
+## Author: Ahri-ninetailed
+## Version: @project-version@
+## X-License: All Rights Reserved
+## SavedVariables: AutoShotHelperDB
+
+Locale.lua
+embeds.xml
+Core.lua
+Options.lua
+Minimap.lua
+Learn.lua
