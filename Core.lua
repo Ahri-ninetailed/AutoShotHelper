@@ -10,6 +10,7 @@ local L = ns.L
 local PREFIX = "|cffffa040Auto Shot Helper|r: "
 local SWING_TYPES = Enum and Enum.PlayerSwingType or {}
 local RANGED = SWING_TYPES.Ranged or 2
+local AUTO_SHOT = 75
 local RANGE_INTERVAL = 0.05
 local MAX_LATENCY_MS = 400
 -- The stop signal must come clearly after the shot that begins the cycle: on
@@ -287,6 +288,16 @@ end
 local function outOfReach()
     if not UnitExists("target") then return false end
     local inRange = C_SwingTimer.IsTargetWithinSwingRange(RANGED)
+    if readable(inRange, "nil") and C_Spell and C_Spell.IsSpellInRange then
+        -- Some targets have no distance the swing timer can use: it answers
+        -- nil, and Blizzard's bar does not dim either. Auto Shot's own range
+        -- still answers for them (seen in game on 2026-12-21). Only for a live
+        -- enemy: nil also means a dead or friendly target.
+        local enemy, dead = UnitCanAttack("player", "target"), UnitIsDeadOrGhost("target")
+        if readable(enemy, "boolean") and enemy and not (readable(dead, "boolean") and dead) then
+            inRange = C_Spell.IsSpellInRange(AUTO_SHOT, "target")
+        end
+    end
     return readable(inRange, "boolean") and not inRange
 end
 

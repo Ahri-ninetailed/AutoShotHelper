@@ -53,7 +53,10 @@ function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 C_CVar = { GetCVarBool = function() return T.cvar end, SetCVar = function(n, v) assert(n == "showSwingTimer"); T.cvar = v == "1" end }
 C_SwingTimer = { IsTargetWithinSwingRange = function(t) if t == 2 then return T.inRange end return T.dist < 5.5 end }
 C_Sound = { PlaySound = function(kit, ch, nodup, cb, prio, vol) assert(type(kit) == "number"); T.sounds[#T.sounds + 1] = { kit = kit, ch = ch, vol = vol, at = T.now } return true, 1 end }
-C_Spell = { GetSpellName = function(id) return "Spell" .. id end }
+C_Spell = { GetSpellName = function(id) return "Spell" .. id end,
+  IsSpellInRange = function(id, unit) assert(id == 75 and unit == "target"); return T.spellInRange end }
+function UnitCanAttack() return T.hostile ~= false end
+function UnitIsDeadOrGhost() return T.dead == true end
 C_Timer = { After = function(d, f) T.timers[#T.timers + 1] = { at = T.now + d, f = f } end }
 SlashCmdList = {}
 T.callbacks = {}
