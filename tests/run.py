@@ -178,6 +178,7 @@ check(L,'T.prints[n+3]:find("Without running: 2 shots, 1 of them late, 0.2 s los
 L.execute('NS.db.reactions={300,320,340,360,400}; n=#T.prints; SlashCmdList.AUTOSHOTHELPER(" Stats ")')
 check(L,'#T.prints==n+4 and T.prints[n+4]:find("stop 0.34 s after the stop signal; \\"How early\\" is 250 ms")~=nil','/ash stats, with the usual reaction once there are 5 stops')
 L.execute('T.opened=nil; SlashCmdList.AUTOSHOTHELPER("")'); check(L,'T.opened==77','/ash alone still opens the options')
+L2=world(); L2.execute('NS.ShowStats=nil; SlashCmdList.AUTOSHOTHELPER("stats"); T.dbicon.broker.OnClick(nil,"RightButton"); T.buttons["Running and late shots"]()'); check(L2,'#T.prints==3 and T.prints[3]:find("full restart of the game")~=nil','updated without a restart: a message, not an error')
 L.execute('n=#T.prints; T.buttons["Running and late shots"]()'); check(L,'#T.prints==n+4','the button in the options shows them')
 L.execute('fire("PLAYER_ENTERING_WORLD", false, true)'); check(L,'NS.db.stats.shots==5','/reload keeps them')
 L.execute('fire("PLAYER_ENTERING_WORLD", true, false)'); check(L,'NS.db.stats.shots==0','a new login starts over')

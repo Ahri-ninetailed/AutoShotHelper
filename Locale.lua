@@ -11,6 +11,7 @@ local L = {
     MINIMAP_HINT = "Click: options",
     MINIMAP_HINT_STATS = "Right-click: statistics",
     STATS_NONE = "no shots since you logged in (%s).",
+    RESTART_FOR_STATS = "the statistics will work after a full restart of the game: a new file of the addon is loaded only when the game starts.",
     STATS_SINCE = "since you logged in (%s): %d shots.",
     STATS_PERIOD = "last %d fights: %d shots.",
     STATS_RAN = "After running: %d shots, %d of them late, %s s lost ≈ %s shots (%d%%).",
@@ -112,6 +113,7 @@ if GetLocale() == "ruRU" then
     L.MINIMAP_HINT = "Клик: настройки"
     L.MINIMAP_HINT_STATS = "Правый клик: статистика"
     L.STATS_NONE = "с входа в игру (%s) выстрелов не было."
+    L.RESTART_FOR_STATS = "статистика заработает после полного перезапуска игры: новый файл аддона загружается только при запуске."
     L.STATS_SINCE = "с входа в игру (%s): выстрелов %d."
     L.STATS_PERIOD = "за последние %d боёв: выстрелов %d."
     L.STATS_RAN = "После бега: выстрелов %d, опоздали %d, потеряно %s с ≈ %s выстрела (%d%%)."

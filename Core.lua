@@ -108,6 +108,12 @@ local timeLabel, timeFont, timeFlags, timeSizeChanged
 
 function ns.Say(text) print(PREFIX .. text) end
 
+-- Stats.lua came with 1.0.1. After an update without a full game restart the
+-- game has not loaded it yet: say so instead of failing.
+function ns.OpenStats()
+    if ns.ShowStats then ns.ShowStats() else ns.Say(L.RESTART_FOR_STATS) end
+end
+
 -- Values the client hides from addons must not be compared or calculated with.
 local function isHidden(value)
     if issecretvalue and issecretvalue(value) then return true end
@@ -541,7 +547,7 @@ SlashCmdList.AUTOSHOTHELPER = function(message)
     if not db then
         ns.Say(L.HUNTER_ONLY)
     elseif type(message) == "string" and message:lower():match("^%s*stats%s*$") then
-        ns.ShowStats()
+        ns.OpenStats()
     else
         ns.OpenOptions()
     end

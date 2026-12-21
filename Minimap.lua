@@ -48,7 +48,7 @@ function ns.SetupMinimap()
         label = "Auto Shot Helper",
         icon = icon,
         OnClick = function(_, button)
-            if button == "RightButton" then ns.ShowStats() else ns.OpenOptions() end
+            if button == "RightButton" then ns.OpenStats() else ns.OpenOptions() end
         end,
         OnTooltipShow = function(tooltip)
             tooltip:AddLine("Auto Shot Helper")

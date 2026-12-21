@@ -251,7 +251,7 @@ local function build()
     if CreateSettingsButtonInitializer then
         section(L.SECTION_STATS)
         layout:AddInitializer(CreateSettingsButtonInitializer(L.STATS, L.STATS_BUTTON,
-            function() ns.ShowStats() end, L.STATS_TIP, true))
+            function() ns.OpenStats() end, L.STATS_TIP, true))
     else
         section(L.SECTION_STATS)
     end
