@@ -10,7 +10,7 @@ On WoW Forever, Auto Shot winds up at the end of each swing, and you have to sta
 
 - **Orange stand-still zone.** An orange part at the end of the game's own ranged swing bar. Run while the bar has not reached it, stand while it is inside, and move again as soon as the shot fires. If the shot is late, the orange part stays after the bar empties: keep standing until it comes. The bar keeps its Edit Mode position, size and visibility; the addon only adds its marks.
 - **Network delay included.** The zone is made longer by your current delay to the game server, taken again before every shot.
-- **Learns from your shots.** Each time you run between two shots and then stand, the addon notes how long before the shot you stopped and whether the shot still came on time. After a fight it adjusts the zone if your recent stops show that a different length fits you better: at most 50 ms per fight, only when several stops agree, and never above 800 ms. Stops that an error, a spell, a stun or a change of attack speed could have spoiled are not counted. It also learns your reaction: how soon after the stop signal you stop while running. Then it plays the signal early enough for about 8 stops out of 10 to come before the zone (150–500 ms, at most 50 ms per fight). Can be turned off.
+- **Learns from your shots.** Each time you run between two shots and then stand, the addon notes how long before the shot you stopped and whether the shot still came on time. After a fight it adjusts the zone if your recent stops show that a different length fits you better: at most 50 ms per fight, only when several stops agree, and never above 800 ms. Stops that an error, a spell, a stun or a change of attack speed could have spoiled are not counted. It also learns your reaction: how soon after the stop signal you stop while running. Then it plays the signal early enough for about 8 stops out of 10 to come before the zone (150–500 ms, at most 50 ms per fight). Each of the two can be turned off on its own.
 - **Stop signal.** A sound a little before the zone begins, so that you have time to stop; a thin line on the bar marks the moment. Choose the sound (18 game sounds, coins by default) and how early it plays, or let it play only while you are moving. It plays only while Auto Shot is on, and never right at the shot: on a fast bow it comes 0.25 s after the shot, and stays silent if even that is inside the zone.
 - **Shot signal (optional).** A sound at the moment of each shot: you can run again. Off by default.
 - **Late shot number.** If a shot comes late, a red number such as **+0.42** appears above the bar for a moment: the shot came 0.42 seconds later than it could have. About +0.2 usually means you were not facing the target or it was out of reach; about +0.5 means you stopped too late.
@@ -30,8 +30,8 @@ On WoW Forever, Auto Shot winds up at the end of each swing, and you have to sta
 
 Options: **Options → AddOns → Auto Shot Helper**, the minimap button, or type `/ash` (or `/autoshothelper`). The options window does not open in combat.
 
-- **Bar:** the stand-still zone, its length (default 600 ms), network delay, learning, the out of reach strip, the late shot number, the time text size.
-- **Sounds:** the volume of both signals; the stop signal with its sound, how early it plays and "only while moving"; the shot signal with its sound.
+- **Bar:** the stand-still zone, its length (default 600 ms), network delay, learning the length, the out of reach strip, the late shot number, the time text size.
+- **Sounds:** the volume of both signals; the stop signal with its sound, how early it plays, learning that from your reaction, and "only while moving"; the shot signal with its sound.
 - **Minimap:** the minimap button and the entry in the addon menu.
 
 The sounds work even with the game's swing bars turned off; only the marks need the bar.
@@ -62,7 +62,7 @@ License: **All Rights Reserved**. The source code is open to read, but copying, 
 
 - **Оранжевый кусок «стой».** Оранжевая часть в конце собственной полосы дальнего боя игры. Бегите, пока полоса до неё не дошла, стойте, пока она внутри, и снова двигайтесь, как только выстрел вышел. Если выстрел опаздывает, кусок остаётся и после того, как полоса опустела: стойте, пока он не выйдет. Полоса сохраняет положение, размер и видимость из режима редактирования; аддон только добавляет свои отметки.
 - **С учётом задержки сети.** Кусок удлиняется на вашу текущую задержку до сервера игры, она берётся заново перед каждым выстрелом.
-- **Подстраивается под ваши выстрелы.** Каждый раз, когда вы бежите между выстрелами и встаёте, аддон запоминает, за сколько до выстрела вы остановились и вышел ли выстрел вовремя. После боя он меняет длину куска, если ваши последние остановки показывают, что вам подходит другая: не больше чем на 50 мс за бой, только если это подтверждают несколько остановок, и не выше 800 мс. Остановки, которые могли испортить ошибка, заклинание, оглушение или смена скорости атаки, не считаются. Ещё он узнаёт вашу реакцию: через сколько после сигнала «остановись» вы останавливаетесь на бегу. И подаёт сигнал настолько заранее, чтобы примерно 8 остановок из 10 приходились до куска (от 150 до 500 мс, не больше чем на 50 мс за бой). Можно отключить.
+- **Подстраивается под ваши выстрелы.** Каждый раз, когда вы бежите между выстрелами и встаёте, аддон запоминает, за сколько до выстрела вы остановились и вышел ли выстрел вовремя. После боя он меняет длину куска, если ваши последние остановки показывают, что вам подходит другая: не больше чем на 50 мс за бой, только если это подтверждают несколько остановок, и не выше 800 мс. Остановки, которые могли испортить ошибка, заклинание, оглушение или смена скорости атаки, не считаются. Ещё он узнаёт вашу реакцию: через сколько после сигнала «остановись» вы останавливаетесь на бегу. И подаёт сигнал настолько заранее, чтобы примерно 8 остановок из 10 приходились до куска (от 150 до 500 мс, не больше чем на 50 мс за бой). Обе подстройки отключаются по отдельности.
 - **Сигнал «остановись».** Звук чуть раньше оранжевого куска, чтобы вы успели остановиться; этот момент отмечен на полосе тонкой линией. Можно выбрать звук (18 звуков игры, по умолчанию монетки) и насколько раньше он звучит или включить его только на бегу. Звучит, только пока включена автострельба, и никогда не в момент выстрела: на быстром луке он звучит через 0,25 с после выстрела, а если даже это уже внутри куска, молчит.
 - **Сигнал выстрела (по желанию).** Звук в момент каждого выстрела: можно снова бежать. По умолчанию выключен.
 - **Цифра опоздания.** Если выстрел опоздал, над полосой на мгновение появляется красная цифра, например **+0.42**: выстрел вышел на 0,42 секунды позже, чем мог. Около +0.2 обычно значит, что вы стояли не лицом к цели или она была вне досягаемости; около +0.5 — что остановились слишком поздно.
@@ -82,8 +82,8 @@ License: **All Rights Reserved**. The source code is open to read, but copying, 
 
 Настройки: **Настройки → AddOns → Auto Shot Helper**, кнопка у миникарты или команда `/ash` (или `/autoshothelper`). В бою окно настроек не открывается.
 
-- **Полоса:** оранжевый кусок, его длина (по умолчанию 600 мс), задержка сети, подстройка, полоска «вне досягаемости», цифра опоздания, размер цифр времени.
-- **Звуки:** громкость обоих сигналов; сигнал «остановись» с выбором звука, «насколько раньше» и «только на бегу»; сигнал выстрела с выбором звука.
+- **Полоса:** оранжевый кусок, его длина (по умолчанию 600 мс), задержка сети, подстройка длины, полоска «вне досягаемости», цифра опоздания, размер цифр времени.
+- **Звуки:** громкость обоих сигналов; сигнал «остановись» с выбором звука, «насколько раньше», подстройка под реакцию и «только на бегу»; сигнал выстрела с выбором звука.
 - **Миникарта:** кнопка у миникарты и пункт в меню аддонов.
 
 Звуки работают, даже если полосы атаки игры выключены; полоса нужна только для отметок.

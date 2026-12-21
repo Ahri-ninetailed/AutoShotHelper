@@ -240,6 +240,7 @@ local function build()
     -- would round them on show and count that as a change by hand.
     child("AutoShotHelperChildSliderTemplate", stop, register("leadMs", L.LEAD, ns.ForgetReactions), L.LEAD_TIP,
         sliderOptions(0, 1000, 10, L.MS))
+    child("AutoShotHelperChildCheckboxTemplate", stop, register("learnLead", L.LEARN_LEAD), L.LEARN_LEAD_TIP)
     child("AutoShotHelperChildCheckboxTemplate", stop, register("movingOnly", L.MOVING_ONLY), L.MOVING_ONLY_TIP)
     signal("shotSound", "shotKit", L.SHOT, L.SHOT_TIP)
 

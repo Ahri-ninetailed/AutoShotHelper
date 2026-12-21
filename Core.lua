@@ -62,6 +62,8 @@ ns.DEFAULTS = {
     -- 600 leaves a margin; learning finds the player's own value from there.
     standMs = 600,
     learn = true,
+    -- Fit "How early" to how soon the player stops after the stop signal.
+    learnLead = true,
     addLatency = true,
     range = true,
     lateText = true,

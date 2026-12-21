@@ -92,6 +92,7 @@ check(L,'(function() for _,i in pairs(T.inits) do if i.parent or i.predicate the
 check(L,'T.inits.AutoShotHelper_sound.template=="SettingsCheckboxDropdownControlTemplate" and T.inits.AutoShotHelper_soundKit==T.inits.AutoShotHelper_sound and T.inits.AutoShotHelper_sound.found=="Coins"','stop signal: checkbox with its sound list')
 check(L,'T.inits.AutoShotHelper_shotSound.template=="SettingsCheckboxDropdownControlTemplate" and T.inits.AutoShotHelper_shotKit==T.inits.AutoShotHelper_shotSound and T.inits.AutoShotHelper_shotSound.found=="Chain"','shot signal: checkbox with its sound list')
 check(L,'T.inits.AutoShotHelper_leadMs.template=="AutoShotHelperChildSliderTemplate" and T.inits.AutoShotHelper_leadMs.data.parentSetting==T.settings.AutoShotHelper_sound','how early: our slider row under the stop signal')
+check(L,'T.inits.AutoShotHelper_learnLead.template=="AutoShotHelperChildCheckboxTemplate" and T.inits.AutoShotHelper_learnLead.data.parentSetting==T.settings.AutoShotHelper_sound','fit to my reaction: our checkbox row under the stop signal')
 check(L,'T.inits.AutoShotHelper_movingOnly.template=="AutoShotHelperChildCheckboxTemplate" and T.inits.AutoShotHelper_movingOnly.data.parentSetting==T.settings.AutoShotHelper_sound','only while moving: our checkbox row under the stop signal')
 L.execute('row=newRow("AutoShotHelperChildCheckboxTemplate"); row:Init(T.inits.AutoShotHelper_movingOnly)')
 check(L,'row.Text.text=="Only while moving" and row.Checkbox.checked==false and row.Checkbox.enabled==true and row.Text.textColor[1]==1 and row.desaturated==0','checkbox row: label, value, enabled')
@@ -170,7 +171,8 @@ def lworld(pre=''):
     # The stop signal off: these checks are about the zone, not "How early".
     L=world(pre=pre); L.execute('NS.db.sound=false'); L.execute(CYCLE); L.execute('begin()'); return L
 L=lworld()
-check(L,'NS.db.learn==true and #NS.db.samples==0','learning on by default, no stops yet')
+check(L,'NS.db.learn==true and NS.db.learnLead==true and #NS.db.samples==0','both kinds of learning on by default, no stops yet')
+L1=world(pre='AutoShotHelperDB={learn=false, leadMs=300}'); check(L1,'NS.db.learn==false and NS.db.learnLead==true and NS.db.leadMs==300','saved settings from 1.0.0: reaction learning on, the rest kept')
 L.execute('for i=1,8 do cycle(0.83, 0.02) end; n=#T.prints; fire("PLAYER_REGEN_ENABLED")')
 check(L,'#NS.db.samples==8 and NS.db.samples[1].ms==760 and NS.db.samples[1].late==false','on-time stops recorded without latency')
 check(L,'NS.db.standMs==700 and #T.prints==n','early stops alone change nothing')
@@ -206,6 +208,7 @@ L.execute('T.settings.AutoShotHelper_standMs:SetValue(950)'); check(L,'NS.db.sta
 L=lworld(); L.execute('for i=1,7 do cycle(0.4, 0.5) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.standMs==700','fewer than 8 stops: wait')
 L=lworld(); L.execute('for i=1,10 do cycle(0.62, 0.02) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.standMs==650 and NS.db.samples[1].ms==550','on time with shorter stops: zone shrinks by one step')
 L=lworld(); L.execute('T.settings.AutoShotHelper_learn:SetValue(false); for i=1,10 do cycle(0.97, 0.5) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.standMs==700','learning off')
+L=lworld(); L.execute('T.settings.AutoShotHelper_learnLead:SetValue(false); for i=1,10 do cycle(0.97, 0.5) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.standMs==750','reaction learning off: length learning still works')
 L.execute('T.settings.AutoShotHelper_standMs:SetValue(800)'); check(L,'#NS.db.samples==0 and NS.db.standMs==800','slider by hand forgets the stops')
 # the in-game stops from 2026-12-21 (latency removed): on time 687..937, late 307..525
 L.execute("""s={}; for _,v in ipairs({687,700,733,760,800,850,900,937,700}) do s[#s+1]={ms=v,late=false} end
@@ -285,7 +288,9 @@ L.execute('k=#NS.db.reactions; step(2.05); fire("PLAYER_SWING", 2.05, 2)'); chec
 L.execute('step(0.2); T.speed=7; fire("PLAYER_STARTED_MOVING"); step(1.83); fire("PLAYER_SWING", 2.05, 2); T.speed=0; fire("PLAYER_STOPPED_MOVING"); step(2.05); fire("PLAYER_SWING", 2.05, 2)'); check(L,'#NS.db.reactions==k','running through the shot: the stop belongs to no signal')
 L.execute('fire("STOP_AUTOREPEAT_SPELL"); react(0.3)'); check(L,'#NS.db.reactions==k','Auto Shot off: not counted')
 L=rworld(); L.execute('T.settings.AutoShotHelper_sound:SetValue(false); for i=1,12 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'#NS.db.reactions==0 and NS.db.leadMs==250','stop signal off: nothing to react to')
-L=rworld(); L.execute('T.settings.AutoShotHelper_learn:SetValue(false); for i=1,12 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'#NS.db.reactions==0 and NS.db.leadMs==250','learning off')
+L=rworld(); L.execute('T.settings.AutoShotHelper_learnLead:SetValue(false); for i=1,12 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'#NS.db.reactions==0 and NS.db.leadMs==250','reaction learning off')
+L.execute('T.settings.AutoShotHelper_learnLead:SetValue(true); for i=1,10 do react(0.4) end; fire("PLAYER_REGEN_ENABLED"); T.settings.AutoShotHelper_learnLead:SetValue(false); fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==300','turned off after a step: the time stays where it is')
+L=rworld(); L.execute('T.settings.AutoShotHelper_learn:SetValue(false); for i=1,10 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==300','length learning off: reaction learning still works')
 L=rworld(); L.execute('T.settings.AutoShotHelper_movingOnly:SetValue(true); for i=1,10 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==300','"only while moving" works with it')
 L.execute('for i=1,30 do react(0.4) end'); check(L,'#NS.db.reactions==20','only the last 20 kept')
 L.execute('T.settings.AutoShotHelper_leadMs:SetValue(500)'); check(L,'#NS.db.reactions==0 and NS.db.leadMs==500','slider by hand forgets the reactions')

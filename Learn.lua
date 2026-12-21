@@ -79,7 +79,7 @@ end
 
 -- A stun or a spell with a cast time stops the player too: not a reaction.
 local function noteReaction(c)
-    if not (ns.db.learn and autoRepeat and c.reaction and not c.forcedStop) then return end
+    if not (ns.db.learnLead and autoRepeat and c.reaction and not c.forcedStop) then return end
     if c.reaction < REACT_MIN or c.reaction > REACT_MAX then return end
     local reactions = ns.db.reactions
     reactions[#reactions + 1] = math.floor(c.reaction * 1000 + 0.5)
@@ -163,7 +163,7 @@ end
 
 local function adjustLead()
     local db = ns.db
-    if not db.learn or #db.reactions < REACT_MIN_SAMPLES then return end
+    if not db.learnLead or #db.reactions < REACT_MIN_SAMPLES then return end
     local current = db.leadMs
     local wanted = ns.WantedLeadMs(db.reactions)
     if math.abs(wanted - current) < LEAD_DEADBAND_MS then return end
