@@ -138,16 +138,21 @@ function ns.BestStandMs(samples, current)
     return best, bestCost
 end
 
+-- Where learning may move a time: toward what the stops ask for, but never out
+-- of low..high by itself. A time set by hand outside them stays there, unless
+-- the stops ask to bring it back toward them.
+function ns.LearnedTime(current, wanted, low, high)
+    if wanted > current then return math.min(wanted, math.max(current, high)) end
+    return math.max(wanted, math.min(current, low))
+end
+
 local function adjust()
     local db = ns.db
     if not db.learn or #db.samples < MIN_SAMPLES then return end
     local current = db.standMs
     local best, bestCost = ns.BestStandMs(db.samples, current)
     if misfit(db.samples, current) - bestCost < MIN_GAIN then return end
-    local wanted = best + MARGIN_MS
-    -- Learning never raises the time above STAND_LEARN_MAX, nor above a longer
-    -- time set by hand; such a time it only lowers, when the stops ask for less.
-    if wanted > current then wanted = math.min(wanted, math.max(current, ns.STAND_LEARN_MAX)) end
+    local wanted = ns.LearnedTime(current, best + MARGIN_MS, ns.STAND_MIN, ns.STAND_LEARN_MAX)
     -- The margin never makes a time longer when the stops ask for a shorter one.
     if best < current then wanted = math.min(wanted, current) end
     local target = math.max(current - MAX_STEP_MS, math.min(current + MAX_STEP_MS, wanted))
@@ -162,15 +167,14 @@ function ns.WantedLeadMs(reactions)
     local sorted = {}
     for i, ms in ipairs(reactions) do sorted[i] = ms end
     table.sort(sorted)
-    local ms = math.ceil(sorted[math.ceil(#sorted * REACT_SHARE)] / STEP_MS) * STEP_MS
-    return math.max(ns.LEAD_LEARN_MIN, math.min(ns.LEAD_LEARN_MAX, ms))
+    return math.ceil(sorted[math.ceil(#sorted * REACT_SHARE)] / STEP_MS) * STEP_MS
 end
 
 local function adjustLead()
     local db = ns.db
     if not db.learnLead or #db.reactions < REACT_MIN_SAMPLES then return end
     local current = db.leadMs
-    local wanted = ns.WantedLeadMs(db.reactions)
+    local wanted = ns.LearnedTime(current, ns.WantedLeadMs(db.reactions), ns.LEAD_LEARN_MIN, ns.LEAD_LEARN_MAX)
     if math.abs(wanted - current) < LEAD_DEADBAND_MS then return end
     local target = math.max(current - MAX_STEP_MS, math.min(current + MAX_STEP_MS, wanted))
     db.leadMs = target
