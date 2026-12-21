@@ -29,7 +29,7 @@ local L = {
     ZONE = "Mark when to stand still",
     ZONE_TIP = "An orange part at the end of the ranged bar. Run while the bar has not reached it, stand while it is inside, and the shot will not be late. If the shot is late, the orange part stays after the bar empties: keep standing until the shot.\n\nThe marks are drawn on the game's own ranged swing bar: turn it on in Options > Advanced Options > Swing Timer, and do not set its visibility to Hidden in Edit Mode.",
     STAND = "Stand-still time",
-    STAND_TIP = "How long the orange part lasts. If your shots come late even though you stop right before it, make it longer.",
+    STAND_TIP = "How long the orange part lasts. If your shots come late even though you stop right before it, make it longer.\n\n\"Fit the length to my shots\" below moves it for you; what you set by hand becomes its new starting point.",
     LEARN = "Fit the length to my shots",
     LEARN_TIP = "After each fight the addon checks your recent stops: how long before the shot you stopped and whether the shot came on time. If they show that a different stand-still time fits you better, it moves the time a little: by at most 50 ms per fight and only when several stops agree. It never raises the time above 800 ms; a longer time you set by hand stays unless your stops show that less is enough.\n\nOnly stops after running count. A stop does not count if an error, a spell with a cast time, a stun or a change of attack speed could have delayed the shot; instant spells such as Arcane Shot do not delay it. Moving the slider by hand or switching the network delay makes the addon forget the old stops.\n\nTurned off, the length stays as it is.",
     LATENCY = "Add network delay",
@@ -138,7 +138,7 @@ if GetLocale() == "ruRU" then
     L.ZONE = "Отмечать, когда стоять"
     L.ZONE_TIP = "Оранжевый кусок в конце полосы дальнего боя. Бегите, пока полоса до него не дошла, и стойте, пока она внутри: тогда выстрел не опоздает. Если выстрел опаздывает, кусок остаётся и после того, как полоса опустела: стойте до выстрела.\n\nОтметки рисуются на собственной полосе дальнего боя игры: включите её в настройках игры (расширенные настройки, Swing Timer) и не ставьте ей видимость «скрыто» в режиме редактирования."
     L.STAND = "Сколько стоять"
-    L.STAND_TIP = "Длина оранжевого куска. Если выстрел опаздывает, хотя вы остановились прямо перед ним, увеличьте её."
+    L.STAND_TIP = "Длина оранжевого куска. Если выстрел опаздывает, хотя вы остановились прямо перед ним, увеличьте её.\n\nГалочка «Подстраивать длину» ниже двигает её сама; то, что вы поставите вручную, станет новой точкой отсчёта."
     L.LEARN = "Подстраивать длину"
     L.LEARN_TIP = "После каждого боя аддон смотрит на ваши последние остановки: за сколько до выстрела вы остановились и вышел ли выстрел вовремя. Если по ним видно, что вам подходит другое время, аддон немного его сдвигает: не больше чем на 50 мс за бой и только если это подтверждают несколько остановок. Выше 800 мс он время не поднимает; если вы сами поставили больше, оно останется, пока остановки не покажут, что хватит и меньше.\n\nСчитаются только остановки после бега. Остановка не считается, если выстрел могли задержать ошибка, заклинание с временем каста, оглушение или смена скорости атаки; мгновенные заклинания вроде Arcane Shot его не задерживают. Если сдвинуть ползунок вручную или переключить учёт задержки сети, аддон забудет старые остановки.\n\nЕсли выключить, длина останется как есть."
     L.LATENCY = "Добавлять задержку сети"
