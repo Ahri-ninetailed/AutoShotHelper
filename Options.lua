@@ -242,7 +242,15 @@ local function build()
         sliderOptions(0, 1000, 10, L.MS))
     child("AutoShotHelperChildCheckboxTemplate", stop, register("learnLead", L.LEARN_LEAD), L.LEARN_LEAD_TIP)
     child("AutoShotHelperChildCheckboxTemplate", stop, register("movingOnly", L.MOVING_ONLY), L.MOVING_ONLY_TIP)
-    signal("shotSound", "shotKit", L.SHOT, L.SHOT_TIP)
+    local shot = signal("shotSound", "shotKit", L.SHOT, L.SHOT_TIP)
+    child("AutoShotHelperChildCheckboxTemplate", shot, register("shotMovingOnly", L.MOVING_ONLY), L.SHOT_MOVING_ONLY_TIP)
+
+    -- Blizzard's own button row: it runs our function only when clicked.
+    if CreateSettingsButtonInitializer then
+        section(L.SECTION_STATS)
+        layout:AddInitializer(CreateSettingsButtonInitializer(L.STATS, L.STATS_BUTTON,
+            function() ns.ShowStats() end, L.STATS_TIP, true))
+    end
 
     section(L.SECTION_MINIMAP)
     local button = Settings.RegisterProxySetting(category, "AutoShotHelper_minimapButton", "boolean", L.MINIMAP_BUTTON,

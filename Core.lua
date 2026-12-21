@@ -75,13 +75,16 @@ ns.DEFAULTS = {
     movingOnly = false,
     shotSound = false,
     shotKit = 1212,
+    shotMovingOnly = false,
 }
 
 local db
 local events = CreateFrame("Frame")
 local driver = CreateFrame("Frame")
 local handlers = {}
-local swing = {} -- duration, deadline, stand, signalAt, warned, ended, drawnWidth
+-- duration, deadline, stand, signalAt, warned, ended, drawnWidth; moved: the
+-- player moved since the shot that started it.
+local swing = {}
 local lastDeadline -- when the shot that has not come yet was due
 local lateToken = 0
 -- autoRepeat is nil until the game says: after /reload in a fight Auto Shot
@@ -225,7 +228,9 @@ local function updateSwing()
     local remaining = swing.deadline - GetTime()
     if not swing.warned and swing.signalAt and remaining <= swing.signalAt then
         swing.warned = true
-        if autoRepeat and (moving or not db.movingOnly) then
+        -- "Only when I run": any movement since the last shot counts, so a
+        -- player who stopped a little early still hears it.
+        if autoRepeat and (swing.moved or not db.movingOnly) then
             ns.Play(db.soundKit)
             if ns.StopSignalPlayed then ns.StopSignalPlayed() end
         end
@@ -250,6 +255,7 @@ local function startSwing(duration)
     swing.signalAt = signalSeconds()
     swing.warned = false
     swing.ended = false
+    swing.moved = moving
     drawMarks()
     driver:SetScript("OnUpdate", updateSwing)
 end
@@ -412,10 +418,13 @@ function handlers.PLAYER_SWING(duration, swingType)
     if not readable(swingType, "number") or swingType ~= RANGED then return end
     -- A ranged swing means Auto Shot is on (after /reload we did not know).
     if autoRepeat == nil then autoRepeat = true end
-    if db.shotSound then ns.Play(db.shotKit) end
+    local ran = swing.moved == true
+    if db.shotSound and (ran or not db.shotMovingOnly) then ns.Play(db.shotKit) end
     if lastDeadline and autoRepeat and sameSpeed(duration) then
         local late = GetTime() - lastDeadline
-        if late >= LATE_MIN and late <= LATE_MAX then showLate(late) end
+        local shown = late >= LATE_MIN and late <= LATE_MAX
+        if shown then showLate(late) end
+        if ns.CountShot then ns.CountShot(ran, shown and late or nil, swing.duration) end
     end
     lastDeadline = nil
     if readable(duration, "number") and duration > 0 then
@@ -432,12 +441,16 @@ function handlers.WEAPON_SLOT_CHANGED()
     stopSwing()
 end
 
-function handlers.PLAYER_STARTED_MOVING() moving = true end
+function handlers.PLAYER_STARTED_MOVING()
+    moving = true
+    swing.moved = true
+end
 function handlers.PLAYER_STOPPED_MOVING() moving = false end
 -- The first shot after switching Auto Shot on comes after its own wind-up.
 function handlers.START_AUTOREPEAT_SPELL()
     autoRepeat = true
     lastDeadline = nil
+    swing.moved = moving
 end
 function handlers.STOP_AUTOREPEAT_SPELL() autoRepeat = false end
 
@@ -517,9 +530,11 @@ end)
 
 SLASH_AUTOSHOTHELPER1 = "/ash"
 SLASH_AUTOSHOTHELPER2 = "/autoshothelper"
-SlashCmdList.AUTOSHOTHELPER = function()
+SlashCmdList.AUTOSHOTHELPER = function(message)
     if not db then
         ns.Say(L.HUNTER_ONLY)
+    elseif type(message) == "string" and message:lower():match("^%s*stats%s*$") then
+        ns.ShowStats()
     else
         ns.OpenOptions()
     end

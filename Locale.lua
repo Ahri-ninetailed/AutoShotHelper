@@ -9,6 +9,13 @@ local L = {
     OPTIONS_UNAVAILABLE = "the options window is unavailable.",
     OPTIONS_COMBAT = "the options window can be opened after the fight.",
     MINIMAP_HINT = "Click: options",
+    MINIMAP_HINT_STATS = "Right-click: statistics",
+    STATS_NONE = "no shots since you logged in (%s).",
+    STATS_SINCE = "since you logged in (%s): %d shots.",
+    STATS_RAN = "After running: %d shots, %d of them late, %s s lost ≈ %s shots (%d%%).",
+    STATS_STOOD = "Without running: %d shots, %d of them late, %s s lost (not facing the target, out of reach and the like).",
+    STATS_REACT = "You usually stop %s s after the stop signal; \"How early\" is %d ms.",
+    DECIMAL = ".",
     LEARNED = "Stand-still time %d ms → %d ms: this fits your last %d stops better.",
     LEARNED_LEAD = "How early %d ms → %d ms: this fits how soon you stop after the signal (last %d stops).",
 
@@ -41,12 +48,19 @@ local L = {
     LEAD_TIP = "How long before the orange part the stop signal plays. A thin line on the bar shows the moment. If you do not manage to stop in time, make it longer.\n\n\"Fit to my reaction\" below sets it for you.\n\nIt never plays sooner than 0.25 s after the previous shot: on a fast bow it comes then, and if that is already inside the orange part, it does not play.",
     LEARN_LEAD = "Fit to my reaction",
     LEARN_LEAD_TIP = "The addon sets \"How early\" for you. It notes how soon after the signal you stop while running, and after each fight moves the time so that about 8 stops out of 10 come before the orange part: by at most 50 ms per fight, between 150 and 500 ms, once it has 10 stops. Stops by a stun or a spell do not count. Moving the slider by hand makes it forget the old stops.\n\nTurned off, the time stays as it is.",
-    MOVING_ONLY = "Only while moving",
-    MOVING_ONLY_TIP = "Play the stop signal only if you are moving at that moment: if you are already standing, there is nothing to stop.",
+    MOVING_ONLY = "Only when I run",
+    MOVING_ONLY_TIP = "Play the stop signal only if you have moved since the previous shot. When you stand and shoot, it is not needed. If you ran and stopped a little early, it still plays.",
 
     -- Options: shot
     SHOT = "Shot signal",
     SHOT_TIP = "A sound at the moment of each automatic shot: you can run again. Pick the sound in the list next to it.",
+    SHOT_MOVING_ONLY_TIP = "Play the shot signal only if you moved before this shot, that is, while you run between shots. When you stand and shoot, it stays silent. The shot after which you start running is silent too: before it you were standing.",
+
+    -- Options: statistics
+    SECTION_STATS = "Statistics",
+    STATS = "Running and late shots",
+    STATS_BUTTON = "Show in chat",
+    STATS_TIP = "Shows in the chat how many shots came late since you logged in, after running and without it, and how much time that cost. It adds up the red numbers above the bar, so you can see whether running between shots pays off.\n\nAlso: right-click the minimap button or type /ash stats. It starts over each time you log in; /reload keeps it.",
 
     -- Options: minimap
     SECTION_MINIMAP = "Minimap",
@@ -87,7 +101,14 @@ if GetLocale() == "ruRU" then
     L.OPTIONS_FAILED = "не удалось создать окно настроек: "
     L.OPTIONS_UNAVAILABLE = "окно настроек недоступно."
     L.OPTIONS_COMBAT = "окно настроек можно открыть после боя."
-    L.MINIMAP_HINT = "Нажмите: настройки"
+    L.MINIMAP_HINT = "Клик: настройки"
+    L.MINIMAP_HINT_STATS = "Правый клик: статистика"
+    L.STATS_NONE = "с входа в игру (%s) выстрелов не было."
+    L.STATS_SINCE = "с входа в игру (%s): выстрелов %d."
+    L.STATS_RAN = "После бега: выстрелов %d, опоздали %d, потеряно %s с ≈ %s выстрела (%d%%)."
+    L.STATS_STOOD = "Без бега: выстрелов %d, опоздали %d, потеряно %s с (не лицом к цели, цель вне досягаемости и т. п.)."
+    L.STATS_REACT = "После сигнала «остановись» вы обычно встаёте через %s с; «Насколько раньше» сейчас %d мс."
+    L.DECIMAL = ","
     L.LEARNED = "«Сколько стоять»: %d мс → %d мс, так лучше подходит к вашим последним остановкам (%d)."
     L.LEARNED_LEAD = "«Насколько раньше»: %d мс → %d мс, так лучше подходит к тому, как быстро вы останавливаетесь после сигнала (последние остановки: %d)."
 
@@ -118,11 +139,17 @@ if GetLocale() == "ruRU" then
     L.LEAD_TIP = "За сколько до оранжевого куска звучит сигнал «остановись». Этот момент отмечен на полосе тонкой линией. Если не успеваете остановиться, увеличьте.\n\nГалочка «Подстраивать под мою реакцию» ниже ставит это время сама.\n\nОн никогда не звучит раньше чем через 0,25 с после предыдущего выстрела: на быстром луке он звучит тогда, а если это уже внутри оранжевого куска, не звучит вовсе."
     L.LEARN_LEAD = "Подстраивать под мою реакцию"
     L.LEARN_LEAD_TIP = "Аддон сам ставит «Насколько раньше». Он замечает, через сколько после сигнала вы останавливаетесь на бегу, и после каждого боя сдвигает время так, чтобы примерно 8 остановок из 10 приходились до оранжевого куска: не больше чем на 50 мс за бой, от 150 до 500 мс и не раньше, чем наберётся 10 остановок. Остановки из-за оглушения или заклинания не считаются. Если сдвинуть ползунок вручную, аддон забудет старые остановки.\n\nЕсли выключить, время останется как есть."
-    L.MOVING_ONLY = "Только на бегу"
-    L.MOVING_ONLY_TIP = "Подавать сигнал, только если в этот момент вы двигаетесь: если вы уже стоите, останавливаться не нужно."
+    L.MOVING_ONLY = "Только когда я бегаю"
+    L.MOVING_ONLY_TIP = "Подавать сигнал «остановись», только если после прошлого выстрела вы двигались. Если вы стоите и стреляете, он не нужен. Если бежали и остановились чуть раньше сигнала, он всё равно прозвучит."
 
     L.SHOT = "Сигнал выстрела"
     L.SHOT_TIP = "Звук в момент каждого автоматического выстрела: можно снова бежать. Звук выбирается в списке рядом."
+    L.SHOT_MOVING_ONLY_TIP = "Подавать сигнал выстрела, только если перед этим выстрелом вы двигались, то есть когда вы бегаете между выстрелами. Если стоите и стреляете, он молчит. Выстрел, после которого вы только начинаете бежать, тоже без звука: перед ним вы стояли."
+
+    L.SECTION_STATS = "Статистика"
+    L.STATS = "Бег и опоздания"
+    L.STATS_BUTTON = "Показать в чате"
+    L.STATS_TIP = "Показывает в чате, сколько выстрелов опоздало с входа в игру, после бега и без него, и сколько времени это стоило. Это сумма красных цифр над полосой: по ней видно, окупается ли бег между выстрелами.\n\nЕщё: правый клик по кнопке у миникарты или команда /ash stats. Начинается заново при каждом входе в игру; /reload её не сбрасывает."
 
     L.SECTION_MINIMAP = "Миникарта"
     L.MINIMAP_BUTTON = "Кнопка у миникарты"

@@ -49,6 +49,7 @@ function GetNetStats() return 0, 0, 40, T.latency end
 function GetBuildInfo() return "1.60.1", "71542", "", 16001 end
 function InCombatLockdown() return T.combat end
 date = os.date
+function time() return T.clock or 1798000000 end
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 C_CVar = { GetCVarBool = function() return T.cvar end, SetCVar = function(n, v) assert(n == "showSwingTimer"); T.cvar = v == "1" end }
 C_SwingTimer = { IsTargetWithinSwingRange = function(t) if t == 2 then return T.inRange end return T.dist < 5.5 end }
@@ -179,6 +180,13 @@ function newRow(template)
   return row
 end
 MinimalSliderWithSteppersMixin = { Label = { Right = 1 }, Event = { OnValueChanged = "OnValueChanged" } }
+-- Blizzard's button row (Blizzard_SettingControls.lua): our function runs only on click.
+T.buttons = {}
+function CreateSettingsButtonInitializer(name, text, click, tip, tags)
+  assert(type(name) == "string" and type(text) == "string" and type(click) == "function" and type(tip) == "string" and tags ~= nil)
+  T.buttons[name] = click
+  return { template = "SettingButtonControlTemplate", data = { name = name } }
+end
 function CreateSettingsListSectionHeaderInitializer(n) assert(type(n) == "string"); return { "header", n } end
 
 function fire(event, ...) for _, f in ipairs(T.frames) do if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end end end

@@ -47,10 +47,13 @@ function ns.SetupMinimap()
         type = "launcher",
         label = "Auto Shot Helper",
         icon = icon,
-        OnClick = function() ns.OpenOptions() end,
+        OnClick = function(_, button)
+            if button == "RightButton" then ns.ShowStats() else ns.OpenOptions() end
+        end,
         OnTooltipShow = function(tooltip)
             tooltip:AddLine("Auto Shot Helper")
             tooltip:AddLine(L.MINIMAP_HINT, 0.2, 1, 0.2, true)
+            tooltip:AddLine(L.MINIMAP_HINT_STATS, 0.2, 1, 0.2, true)
         end,
     })
     if not broker then return end
