@@ -183,7 +183,8 @@ MinimalSliderWithSteppersMixin = { Label = { Right = 1 }, Event = { OnValueChang
 -- Blizzard's button row (Blizzard_SettingControls.lua): our function runs only on click.
 T.buttons = {}
 function CreateSettingsButtonInitializer(name, text, click, tip, tags)
-  assert(type(name) == "string" and type(text) == "string" and type(click) == "function" and type(tip) == "string" and tags ~= nil)
+  -- tags: false. Search tags added from addon code taint the settings search.
+  assert(type(name) == "string" and type(text) == "string" and type(click) == "function" and type(tip) == "string" and tags == false)
   T.buttons[name] = click
   return { template = "SettingButtonControlTemplate", data = { name = name } }
 end

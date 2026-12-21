@@ -37,17 +37,19 @@ local MARGIN_MS = 20
 ns.STAND_LEARN_MAX = 800
 
 -- Only stops that came this long after the stop signal, while running when it
--- played, are reactions to it: sooner, the player was stopping anyway; later,
--- they kept running on purpose.
-local REACT_MIN, REACT_MAX = 0.1, 0.8
+-- played, are reactions to it. Sooner, the player stopped by the bar: the
+-- quickest people react to a sound in 0.12-0.15 s in a laboratory, and this
+-- time also holds the sound's and the game's own delays. Later, they kept
+-- running on purpose.
+local REACT_MIN, REACT_MAX = 0.15, 0.8
 local REACT_SAMPLES, REACT_MIN_SAMPLES = 20, 10
 -- The signal comes early enough for this share of the reactions.
 local REACT_SHARE = 0.8
--- Learning keeps "How early" within these (ms). Over half a second after the
--- sound the player was not listening for it, and an earlier signal would only
--- make them stand longer. The top also stops a runaway if the player stops at
--- the orange zone rather than at the sound.
-ns.LEAD_LEARN_MIN, ns.LEAD_LEARN_MAX = 150, 500
+-- Learning keeps "How early" within these (ms). A player who mostly stops by
+-- the bar rather than by the sound could move it to either end: at the top an
+-- earlier signal would only make them stand longer, and at the bottom the
+-- signal must still leave time to stop by the sound alone.
+ns.LEAD_LEARN_MIN, ns.LEAD_LEARN_MAX = 200, 500
 -- A smaller difference is noise.
 local LEAD_DEADBAND_MS = 20
 
@@ -142,7 +144,10 @@ local function adjust()
     local current = db.standMs
     local best, bestCost = ns.BestStandMs(db.samples, current)
     if misfit(db.samples, current) - bestCost < MIN_GAIN then return end
-    local wanted = math.min(ns.STAND_LEARN_MAX, best + MARGIN_MS)
+    local wanted = best + MARGIN_MS
+    -- Learning never raises the time above STAND_LEARN_MAX, nor above a longer
+    -- time set by hand; such a time it only lowers, when the stops ask for less.
+    if wanted > current then wanted = math.min(wanted, math.max(current, ns.STAND_LEARN_MAX)) end
     -- The margin never makes a time longer when the stops ask for a shorter one.
     if best < current then wanted = math.min(wanted, current) end
     local target = math.max(current - MAX_STEP_MS, math.min(current + MAX_STEP_MS, wanted))
@@ -224,8 +229,12 @@ function handlers.STOP_AUTOREPEAT_SPELL()
     cycle = nil
 end
 
--- Facing, range or any other error, a spell (instant ones too), or a stun can
+-- Facing, range or any other error, a spell with a cast time, or a stun can
 -- delay the shot for reasons other than moving: such a cycle teaches nothing.
+-- Instant spells such as Arcane Shot or Serpent Sting do not: in the probe
+-- logs of 2026-12-21, of the stops at least 0.7 s before the shot, 1 of 23
+-- with such a spell came late and 0 of 30 without. Spoiling them threw away
+-- two stops in three.
 local function spoil()
     if cycle then cycle.spoiled = true end
 end
@@ -233,9 +242,18 @@ end
 local function forceStop()
     if cycle then cycle.spoiled, cycle.forcedStop = true, true end
 end
--- A spell ID the client hides counts as another spell: it must not be compared.
+-- Multi-Shot is said to have a short hidden cast that holds Auto Shot up. It
+-- has not been checked in this client, so it still spoils the cycle. Its
+-- ranks share the name, in any language.
+local MULTI_SHOT = 2643
+local function isMultiShot(spellID)
+    if not (C_Spell and C_Spell.GetSpellName) then return false end
+    local name, multiShot = C_Spell.GetSpellName(spellID), C_Spell.GetSpellName(MULTI_SHOT)
+    return readable(name, "string") and readable(multiShot, "string") and name == multiShot
+end
+-- A spell ID the client hides counts as Multi-Shot: it must not be compared.
 local function spoilByCast(_, _, spellID)
-    if not readable(spellID, "number") or spellID ~= AUTO_SHOT then spoil() end
+    if not readable(spellID, "number") or isMultiShot(spellID) then spoil() end
 end
 local function forceStopByCast(_, _, spellID)
     if not readable(spellID, "number") or spellID ~= AUTO_SHOT then forceStop() end
@@ -256,6 +274,12 @@ end
 function ns.StartLearning()
     if type(ns.db.samples) ~= "table" then ns.db.samples = {} end
     if type(ns.db.reactions) ~= "table" then ns.db.reactions = {} end
+    -- Saved by an earlier version, which took stops from 0.1 s on.
+    local kept = {}
+    for _, ms in ipairs(ns.db.reactions) do
+        if type(ms) == "number" and ms >= REACT_MIN * 1000 and ms <= REACT_MAX * 1000 then kept[#kept + 1] = ms end
+    end
+    ns.db.reactions = kept
     local speed = GetUnitSpeed("player")
     moving = readable(speed, "number") and speed > 0
     -- pcall: an event this client does not know must not stop the others.

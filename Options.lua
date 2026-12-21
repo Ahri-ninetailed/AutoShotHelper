@@ -2,8 +2,10 @@
 --
 -- Most rows are Blizzard's ready-made ones. The two signals are Blizzard's
 -- "checkbox with a list" row: the list greys out by itself while the checkbox
--- is off. The rows under the stop signal ("How early", "Only while moving")
--- are our own (Options.xml), not Blizzard's rows tied to the checkbox:
+-- is off. The rows under a checkbox ("How early", "Fit to my reaction" and
+-- "Only when I run" under the stop signal, "Only when I run" under the shot
+-- signal, "How often" under the statistics after fights) are our own
+-- (Options.xml), not Blizzard's rows tied to the checkbox:
 --   * Blizzard ties a row to a checkbox with initializer:SetParentInitializer,
 --     and the settings search reads that link outside its protected call
 --     (Blizzard_SettingsPanel.lua, OnSearchTextChanged): after a search the
@@ -250,8 +252,11 @@ local function build()
     -- Blizzard's own button row: it runs our function only when clicked.
     if CreateSettingsButtonInitializer then
         section(L.SECTION_STATS)
+        -- No search tags (false): Blizzard would add them from this addon's
+        -- code, and the settings search reads them outside its protected call
+        -- for any text typed, so the whole window would run as this addon.
         layout:AddInitializer(CreateSettingsButtonInitializer(L.STATS, L.STATS_BUTTON,
-            function() ns.OpenStats() end, L.STATS_TIP, true))
+            function() ns.OpenStats() end, L.STATS_TIP, false))
     else
         section(L.SECTION_STATS)
     end

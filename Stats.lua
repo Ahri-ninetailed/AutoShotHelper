@@ -86,11 +86,13 @@ local function report(stats, header)
     ns.Say(header)
     local share = 0
     if stats.ran > 0 then share = math.floor(stats.ranLostShots / stats.ran * 100 + 0.5) end
-    print("   " .. L.STATS_RAN:format(stats.ran, stats.ranLate, number(stats.ranLost, 1),
+    print("   " .. L.STATS_RAN:format(L.SHOTS(stats.ran), stats.ranLate, number(stats.ranLost, 1),
         number(stats.ranLostShots, 1), share))
-    print("   " .. L.STATS_STOOD:format(stats.shots - stats.ran, stats.stoodLate, number(stats.stoodLost, 1)))
+    print("   " .. L.STATS_STOOD:format(L.SHOTS(stats.shots - stats.ran), stats.stoodLate, number(stats.stoodLost, 1)))
+    -- Reactions are noted only while "Fit to my reaction" is on: off, the
+    -- saved ones would be old.
     local reactions = ns.db.reactions
-    if ns.db.sound and type(reactions) == "table" and #reactions >= 5 then
+    if ns.db.sound and ns.db.learnLead and type(reactions) == "table" and #reactions >= 5 then
         print("   " .. L.STATS_REACT:format(number(median(reactions) / 1000, 2), ns.db.leadMs))
     end
 end
@@ -104,43 +106,52 @@ function ns.ShowStats()
         ns.Say(L.STATS_NONE:format(since))
         return
     end
-    report(stats, L.STATS_SINCE:format(since, stats.shots))
+    report(stats, L.STATS_SINCE:format(since, L.SHOTS(stats.shots)))
 end
 
--- Shots counted when the current fight began; nil out of combat or when the
--- fight began before a /reload.
-local fightStartShots
+-- statsPeriod.fightStart: the shots counted when the current fight began, nil
+-- out of combat. It is saved with the count, so a /reload in the middle of a
+-- fight keeps it.
 
 -- Called when the report is turned on or its interval changes.
 function ns.ResetStatsPeriod()
     if not ns.db then return end
+    local fighting = period().fightStart ~= nil
     ns.db.statsPeriod = lastFights()
-    if fightStartShots then fightStartShots = 0 end
+    if fighting then ns.db.statsPeriod.fightStart = 0 end
+end
+
+-- Only fights in which the player shot count.
+local function fightEnded()
+    local stats = period()
+    local start = stats.fightStart
+    stats.fightStart = nil
+    if type(start) ~= "number" or stats.shots <= start then return end
+    stats.fights = stats.fights + 1
+    if stats.fights >= ns.db.statsEvery then
+        if ns.db.statsReport then report(stats, L.STATS_PERIOD:format(stats.fights, L.SHOTS(stats.shots))) end
+        ns.db.statsPeriod = lastFights()
+    end
 end
 
 local handlers = {}
 
 function handlers.PLAYER_REGEN_DISABLED()
-    if ns.db then fightStartShots = period().shots end
-end
-
--- Only fights in which the player shot count.
-function handlers.PLAYER_REGEN_ENABLED()
     if not ns.db then return end
     local stats = period()
-    if fightStartShots and stats.shots > fightStartShots then
-        stats.fights = stats.fights + 1
-        if stats.fights >= ns.db.statsEvery then
-            if ns.db.statsReport then report(stats, L.STATS_PERIOD:format(stats.fights, stats.shots)) end
-            ns.db.statsPeriod = lastFights()
-        end
-    end
-    fightStartShots = nil
+    stats.fightStart = stats.shots
+end
+
+function handlers.PLAYER_REGEN_ENABLED()
+    if ns.db then fightEnded() end
 end
 
 -- A new login starts the count since login over; /reload keeps it.
 function handlers.PLAYER_ENTERING_WORLD(isInitialLogin)
-    if isInitialLogin == true and ns.db then ns.db.stats = sinceLogin() end
+    if not ns.db then return end
+    if isInitialLogin == true then ns.db.stats = sinceLogin() end
+    -- The fight ended during a /reload or while the player was away.
+    if period().fightStart ~= nil and not InCombatLockdown() then fightEnded() end
 end
 
 local events = CreateFrame("Frame")
