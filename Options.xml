@@ -1,0 +1,76 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\FrameXML\UI.xsd">
+	<!--
+		Rows under the stop signal checkbox: indented and greyed out while it is
+		off. Laid out like Blizzard's rows: the label Text, a Tooltip hover area
+		over it with its HoverBackground, the control from the row's centre
+		minus 80 (Blizzard_SettingControls.xml / .lua).
+
+		THEY INHERIT NO BLIZZARD ROW, TAKE NO BLIZZARD ROW MIXIN AND DECLARE NO
+		SCRIPT: why is in Options.lua. The slider inside is Blizzard's plain
+		widget template, which the settings list never touches.
+	-->
+	<Frame name="AutoShotHelperChildCheckboxTemplate" mixin="AutoShotHelperChildCheckboxMixin" virtual="true">
+		<Size x="280" y="26"/>
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString parentKey="Text" inherits="GameFontNormalSmall" justifyH="LEFT" wordwrap="false"/>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Frame parentKey="Tooltip">
+				<Anchors>
+					<Anchor point="TOPLEFT"/>
+					<Anchor point="BOTTOMRIGHT" relativePoint="BOTTOM" x="-80"/>
+				</Anchors>
+				<Layers>
+					<Layer level="BACKGROUND">
+						<Texture parentKey="HoverBackground" inherits="HoverBackgroundTemplate"/>
+					</Layer>
+				</Layers>
+			</Frame>
+			<CheckButton parentKey="Checkbox" motionScriptsWhileDisabled="true">
+				<Size x="30" y="29"/>
+				<Anchors>
+					<Anchor point="LEFT" relativePoint="CENTER" x="-80" y="0"/>
+				</Anchors>
+				<Layers>
+					<Layer level="BACKGROUND">
+						<Texture parentKey="HoverBackground" inherits="HoverBackgroundTemplate"/>
+					</Layer>
+				</Layers>
+				<NormalTexture atlas="checkbox-minimal" useAtlasSize="true"/>
+				<PushedTexture atlas="checkbox-minimal" useAtlasSize="true"/>
+				<CheckedTexture atlas="checkmark-minimal" useAtlasSize="true"/>
+				<DisabledCheckedTexture atlas="checkmark-minimal-disabled" useAtlasSize="true"/>
+			</CheckButton>
+		</Frames>
+	</Frame>
+
+	<Frame name="AutoShotHelperChildSliderTemplate" mixin="AutoShotHelperChildSliderMixin" virtual="true">
+		<Size x="280" y="26"/>
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString parentKey="Text" inherits="GameFontNormalSmall" justifyH="LEFT" wordwrap="false"/>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Frame parentKey="Tooltip">
+				<Anchors>
+					<Anchor point="TOPLEFT"/>
+					<Anchor point="BOTTOMRIGHT" relativePoint="BOTTOM" x="-80"/>
+				</Anchors>
+				<Layers>
+					<Layer level="BACKGROUND">
+						<Texture parentKey="HoverBackground" inherits="HoverBackgroundTemplate"/>
+					</Layer>
+				</Layers>
+			</Frame>
+			<Frame parentKey="SliderWithSteppers" inherits="MinimalSliderWithSteppersTemplate">
+				<Size x="250" y="40"/>
+				<Anchors>
+					<Anchor point="LEFT" relativePoint="CENTER" x="-80" y="3"/>
+				</Anchors>
+			</Frame>
+		</Frames>
+	</Frame>
+</Ui>

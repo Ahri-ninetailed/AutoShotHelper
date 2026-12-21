@@ -12,6 +12,15 @@ local SWING_TYPES = Enum and Enum.PlayerSwingType or {}
 local RANGED = SWING_TYPES.Ranged or 2
 local RANGE_INTERVAL = 0.05
 local MAX_LATENCY_MS = 400
+-- The stop signal must come clearly after the shot that begins the cycle: on
+-- a very fast bow it would otherwise sound together with that shot.
+local MIN_SIGNAL_GAP = 0.25
+-- A shot that has not come by the end of the bar is waited for this long
+-- with the zone still shown: stand until it comes.
+local HOLD_MAX = 1.5
+-- A cycle whose attack speed differs from the next one by more than this
+-- changed speed half-way (a haste effect began or ended).
+ns.SPEED_CHANGE = 0.02
 
 -- Game sounds by SOUNDKIT id; the names are in Locale.lua.
 ns.SOUNDS = {
@@ -54,10 +63,13 @@ local db
 local events = CreateFrame("Frame")
 local driver = CreateFrame("Frame")
 local handlers = {}
-local swing = {} -- duration, deadline, warned, drawnWidth
+local swing = {} -- duration, deadline, stand, signalAt, warned, ended, drawnWidth
 local lastDeadline -- when the shot that has not come yet was due
 local lateToken = 0
-local moving, autoRepeat, editMode = false, false, false
+-- autoRepeat is nil until the game says: after /reload in a fight Auto Shot
+-- may already be on, and START_AUTOREPEAT_SPELL does not come again.
+local moving, autoRepeat, editMode = false, nil, false
+local attachFailed
 
 -- Blizzard's ranged bar and what we put on it.
 local canvas, zone, zoneLine, signalLine, rangeFrame, rangeStrip, lateText
@@ -105,6 +117,15 @@ local function standSeconds()
     return ms / 1000
 end
 
+-- When the stop signal plays, in seconds before the shot; nil when it is off
+-- or the cycle is too short to leave room for it.
+local function signalSeconds()
+    if not db.sound then return nil end
+    local at = swing.stand + db.leadMs / 1000
+    if swing.duration - at < MIN_SIGNAL_GAP then return nil end
+    return at
+end
+
 ---------------------------------------------------------------------------
 -- Marks on the bar
 ---------------------------------------------------------------------------
@@ -150,8 +171,8 @@ local function drawMarks()
     zone:Show()
     zoneLine:Show()
 
-    local signalAt = swing.stand + db.leadMs / 1000
-    if db.sound and db.leadMs > 0 and signalAt < swing.duration then
+    local signalAt = swing.signalAt
+    if signalAt and db.leadMs > 0 and not swing.ended then
         local x = width * (1 - signalAt / swing.duration)
         signalLine:ClearAllPoints()
         signalLine:SetPoint("TOP", canvas, "TOPLEFT", x, 0)
@@ -170,14 +191,20 @@ end
 
 local function updateSwing()
     local remaining = swing.deadline - GetTime()
-    if not swing.warned and remaining <= swing.stand + db.leadMs / 1000 then
+    if not swing.warned and swing.signalAt and remaining <= swing.signalAt then
         swing.warned = true
-        if db.sound and autoRepeat and (moving or not db.movingOnly) then ns.Play(db.soundKit) end
+        if autoRepeat and (moving or not db.movingOnly) then ns.Play(db.soundKit) end
     end
-    if remaining <= 0 then
-        stopSwing()
-    elseif canvas and db.zone and not editMode and canvas:GetWidth() ~= swing.drawnWidth then
-        drawMarks() -- the bar was resized or has just got its size
+    if remaining > 0 then
+        if canvas and db.zone and not editMode and canvas:GetWidth() ~= swing.drawnWidth then
+            drawMarks() -- the bar was resized or has just got its size
+        end
+    elseif autoRepeat == false or remaining <= -HOLD_MAX then
+        stopSwing() -- no shot is coming, or something else holds it up
+    elseif not swing.ended then
+        -- Blizzard empties its bar now; the zone stays until the shot comes.
+        swing.ended = true
+        if canvas then signalLine:Hide() end
     end
 end
 
@@ -185,7 +212,9 @@ local function startSwing(duration)
     swing.duration = duration
     swing.deadline = GetTime() + duration
     swing.stand = standSeconds()
+    swing.signalAt = signalSeconds()
     swing.warned = false
+    swing.ended = false
     drawMarks()
     driver:SetScript("OnUpdate", updateSwing)
 end
@@ -249,7 +278,7 @@ local function applyTimerSize()
 end
 
 local function attach()
-    if canvas or not SwingTimerRangedFrame then return end
+    if canvas or attachFailed or not SwingTimerRangedFrame then return end
     local frame = SwingTimerRangedFrame
     local ok, err = pcall(function()
         if frame:IsForbidden() then error("the bar is forbidden") end
@@ -298,6 +327,8 @@ local function attach()
         canvas = bar
     end)
     if not ok then
+        -- Not again: a second try would make a second set of marks.
+        attachFailed = true
         if rangeFrame then rangeFrame:SetScript("OnUpdate", nil) end
         ns.Say(L.BAR_MISSING .. " (" .. tostring(err) .. ")")
         return
@@ -311,6 +342,7 @@ end
 function ns.Refresh()
     if swing.deadline then
         swing.stand = standSeconds()
+        swing.signalAt = signalSeconds()
         drawMarks()
     end
     applyTimerSize()
@@ -320,10 +352,19 @@ end
 -- Events
 ---------------------------------------------------------------------------
 
+-- True when the attack speed stayed the same: a haste effect that ends
+-- half-way makes the shot come later through no fault of the player.
+local function sameSpeed(duration)
+    return swing.duration and readable(duration, "number")
+        and math.abs(duration - swing.duration) <= swing.duration * ns.SPEED_CHANGE
+end
+
 function handlers.PLAYER_SWING(duration, swingType)
     if not readable(swingType, "number") or swingType ~= RANGED then return end
+    -- A ranged swing means Auto Shot is on (after /reload we did not know).
+    if autoRepeat == nil then autoRepeat = true end
     if db.shotSound then ns.Play(db.shotKit) end
-    if lastDeadline and autoRepeat then
+    if lastDeadline and autoRepeat and sameSpeed(duration) then
         local late = GetTime() - lastDeadline
         if late >= LATE_MIN and late <= LATE_MAX then showLate(late) end
     end
@@ -351,15 +392,26 @@ function handlers.START_AUTOREPEAT_SPELL()
 end
 function handlers.STOP_AUTOREPEAT_SPELL() autoRepeat = false end
 
+-- Line thickness is in screen pixels, so it changes with the UI scale.
+function handlers.UI_SCALE_CHANGED()
+    if canvas then sizeLines() end
+end
+handlers.DISPLAY_SIZE_CHANGED = handlers.UI_SCALE_CHANGED
+
 function handlers.PLAYER_LOGIN()
     attach()
     local speed = GetUnitSpeed("player")
     moving = readable(speed, "number") and speed > 0
     ns.SetupMinimap()
-    if not ns.SwingBarsEnabled() then
+    -- Said once, not at every login: the bars may be off on purpose, for the
+    -- sounds alone. Said again if they are turned on and off again.
+    local marks = db.zone or db.range or db.lateText
+    if ns.SwingBarsEnabled() then
+        db.barOffSaid = nil
+        if not canvas and not attachFailed then ns.Say(L.BAR_MISSING) end
+    elseif marks and not db.barOffSaid then
+        db.barOffSaid = true
         ns.Say(L.BAR_OFF)
-    elseif not canvas then
-        ns.Say(L.BAR_MISSING)
     end
 end
 
@@ -381,7 +433,8 @@ local function start()
     attach()
     ns.SetupOptions()
     ns.StartLearning()
-    for event in pairs(handlers) do events:RegisterEvent(event) end
+    -- pcall: an event this client does not know must not stop the others.
+    for event in pairs(handlers) do pcall(events.RegisterEvent, events, event) end
     EventRegistry:RegisterCallback("EditMode.Enter", function()
         editMode = true
         hideMarks()

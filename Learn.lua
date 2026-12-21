@@ -24,14 +24,15 @@ local LATE_COST, EARLY_COST = 2, 1
 -- How much better the new time must fit than the current one: two late stops
 -- (2 + 2) or three on-time ones (1 + 1 + 1), never a single stop.
 local MIN_GAIN = 3
--- A cycle whose attack speed differs from the next one by more than this
--- changed speed half-way (a haste effect began or ended): its timing is off.
-local SPEED_CHANGE = 0.02
+-- The time is set this much above the shortest stop that was on time (or the
+-- longest that was late): the network delay jitters from shot to shot.
+local MARGIN_MS = 20
 
 local events = CreateFrame("Frame")
 local handlers = {}
-local cycle -- the time between two shots: duration, deadline, latency, moved, stoppedAt, spoiled
-local moving, autoRepeat = false, false
+local cycle -- the time between two shots: duration, deadline, latency, moved, stoppedAt, leftLate, spoiled
+-- autoRepeat is nil until the game says (see Core.lua).
+local moving, autoRepeat = false, nil
 
 local function readable(value, wanted)
     if issecretvalue and issecretvalue(value) then return false end
@@ -55,8 +56,11 @@ end
 -- attack speed the game reports with that shot.
 local function judge(now, nextDuration)
     local c = cycle
-    if not (c and autoRepeat and c.moved and c.stoppedAt and not c.spoiled and not moving) then return end
-    if not readable(nextDuration, "number") or math.abs(nextDuration - c.duration) > c.duration * SPEED_CHANGE then
+    if not (ns.db.learn and c and autoRepeat and c.moved and c.stoppedAt and not c.spoiled) then return end
+    -- Running at the shot: only if the player set off after the bar's end.
+    -- The server had fired by then; its news just came later.
+    if moving and not c.leftLate then return end
+    if not readable(nextDuration, "number") or math.abs(nextDuration - c.duration) > c.duration * ns.SPEED_CHANGE then
         return
     end
     local lead = c.deadline - c.stoppedAt
@@ -104,7 +108,10 @@ local function adjust()
     local current = db.standMs
     local best, bestCost = ns.BestStandMs(db.samples, current)
     if misfit(db.samples, current) - bestCost < MIN_GAIN then return end
-    local target = math.max(current - MAX_STEP_MS, math.min(current + MAX_STEP_MS, best))
+    local wanted = math.min(ns.STAND_MAX, best + MARGIN_MS)
+    -- The margin never makes a time longer when the stops ask for a shorter one.
+    if best < current then wanted = math.min(wanted, current) end
+    local target = math.max(current - MAX_STEP_MS, math.min(current + MAX_STEP_MS, wanted))
     if target == current then return end
     db.standMs = target
     ns.Refresh()
@@ -113,6 +120,7 @@ end
 
 function handlers.PLAYER_SWING(duration, swingType)
     if not readable(swingType, "number") or swingType ~= RANGED then return end
+    if autoRepeat == nil then autoRepeat = true end
     local now = GetTime()
     judge(now, duration)
     if readable(duration, "number") and duration > 0 then
@@ -124,8 +132,13 @@ end
 
 function handlers.PLAYER_STARTED_MOVING()
     moving = true
-    if cycle then
-        cycle.moved = true
+    if not cycle then return end
+    cycle.moved = true
+    if cycle.stoppedAt and GetTime() >= cycle.deadline then
+        -- Set off after the bar's end: the stop before it still decides
+        -- whether the shot was late. A new stop will replace it.
+        cycle.leftLate = true
+    else
         cycle.stoppedAt = nil
     end
 end
@@ -146,17 +159,19 @@ function handlers.STOP_AUTOREPEAT_SPELL()
     cycle = nil
 end
 
--- Facing, range or any other error, a cast, or a stun can delay the shot for
--- reasons other than moving: such a cycle teaches nothing.
+-- Facing, range or any other error, a spell (instant ones too), or a stun can
+-- delay the shot for reasons other than moving: such a cycle teaches nothing.
 local function spoil()
     if cycle then cycle.spoiled = true end
 end
+-- A spell ID the client hides counts as another spell: it must not be compared.
 local function spoilByCast(_, _, spellID)
-    if spellID ~= AUTO_SHOT then spoil() end
+    if not readable(spellID, "number") or spellID ~= AUTO_SHOT then spoil() end
 end
 handlers.UI_ERROR_MESSAGE = spoil
 handlers.UNIT_SPELLCAST_START = spoilByCast
 handlers.UNIT_SPELLCAST_CHANNEL_START = spoilByCast
+handlers.UNIT_SPELLCAST_SUCCEEDED = spoilByCast
 handlers.LOSS_OF_CONTROL_ADDED = spoil
 handlers.PLAYER_CONTROL_LOST = spoil
 

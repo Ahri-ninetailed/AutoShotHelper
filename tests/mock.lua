@@ -73,7 +73,12 @@ local function setting(variable, vtype, name, default, get, set)
   function s:GetVariableType() return vtype end
   function s:GetValue() return get() end
   function s:SetValueChangedCallback(cb) s.cb = cb end
-  function s:SetValue(v) assert(type(v) == vtype); if get() ~= v then set(v) end; if s.cb then s.cb(s, v) end end
+  -- Blizzard calls the callbacks even when the value is the same (Blizzard_Setting.lua ApplyValue).
+  function s:SetValue(v)
+    assert(type(v) == vtype); if get() ~= v then set(v) end; if s.cb then s.cb(s, v) end
+    for h in pairs(s.listeners or {}) do h.fn(h.owner, s, v) end
+  end
+  function s:GetVariable() return variable end
   T.settings[variable] = s
   return s
 end
@@ -88,19 +93,88 @@ function newInit(setting)
 end
 Settings = {
   RegisterVerticalLayoutCategory = function(n)
-    return { GetID = function() return 77 end }, { AddInitializer = function(_, i) T.rows[#T.rows + 1] = i end } end,
+    return { GetID = function() return 77 end }, { AddInitializer = function(_, i)
+      T.rows[#T.rows + 1] = i.template and { i.template, i.data and i.data.name or i.cbSetting.name } or i end } end,
   RegisterAddOnSetting = function(_, variable, key, tbl, vtype, name, default)
     return setting(variable, vtype, name, default, function() return tbl[key] end, function(v) tbl[key] = v end) end,
   RegisterProxySetting = function(_, variable, vtype, name, default, get, set) return setting(variable, vtype, name, default, get, set) end,
   CreateCheckbox = function(_, s, tip) assert(s.vtype == "boolean" and type(tip) == "string"); T.rows[#T.rows + 1] = { "check", s.name }; return newInit(s) end,
-  CreateSliderOptions = function(lo, hi, rate) local steps = (hi - lo) / rate; assert(steps == math.floor(steps)); return { lo = lo, hi = hi, SetLabelFormatter = function(o, k, f) assert(k); o.f = f end } end,
+  CreateSliderOptions = function(lo, hi, rate) local steps = (hi - lo) / rate; assert(steps == math.floor(steps))
+    return { lo = lo, hi = hi, minValue = lo, maxValue = hi, steps = steps,
+      SetLabelFormatter = function(o, k, f) assert(k); o.f = f; o.formatters = { [k] = f } end } end,
   CreateSlider = function(_, s, o, tip) assert(s.vtype == "number" and type(tip) == "string"); assert(s.default >= o.lo and s.default <= o.hi); T.rows[#T.rows + 1] = { "slider", s.name, o.f(s:GetValue()) }; return newInit(s) end,
   CreateControlTextContainer = function() local d = {}; return { Add = function(_, v, l) assert(v and type(l) == "string"); d[#d + 1] = { value = v, label = l } end, GetData = function() return d end } end,
   CreateDropdown = function(_, s, o, tip) assert(type(tip) == "string"); local found; for _, x in ipairs(o()) do if x.value == s:GetValue() then found = x.label end end; assert(found, "value not in list"); T.rows[#T.rows + 1] = { "list", s.name, found, #o() }; return newInit(s) end,
   RegisterAddOnCategory = function() T.registered = true end,
   OpenToCategory = function(id) T.opened = id end,
+  CreateSettingInitializerData = function(s, options, tooltip)
+    return { setting = s, name = s:GetName(), options = options or {}, tooltip = tooltip } end,
+  CreateSettingInitializer = function(template, data)
+    assert(type(template) == "string" and data.setting)
+    local init = { template = template, data = data }
+    function init:GetName() return data.name end
+    function init:GetTooltip() return data.tooltip end
+    T.inits[data.setting.variable] = init
+    return init
+  end,
+  CreateCallbackHandleContainer = function()
+    local c = { list = {} }
+    function c:SetOnValueChangedCallback(variable, fn, owner)
+      local s = assert(T.settings[variable], variable); s.listeners = s.listeners or {}
+      local h = { fn = fn, owner = owner }; s.listeners[h] = true; c.list[#c.list + 1] = { s, h }
+    end
+    function c:Unregister() for _, p in ipairs(c.list) do p[1].listeners[p[2]] = nil end; c.list = {} end
+    return c
+  end,
+  InitTooltip = function(name, tip) T.tooltip = { name, tip } end,
 }
-MinimalSliderWithSteppersMixin = { Label = { Right = 1 } }
+-- Blizzard's checkbox-with-a-list row (Blizzard_SettingControls.lua).
+function CreateSettingsCheckboxDropdownInitializer(cb, cbLabel, cbTip, dd, ddOptions, ddLabel, ddTip)
+  assert(cb.vtype == "boolean" and type(cbLabel) == "string" and type(cbTip) == "string")
+  assert(type(ddLabel) == "string" and type(ddTip) == "string")
+  local found; for _, x in ipairs(ddOptions()) do if x.value == dd:GetValue() then found = x.label end end
+  assert(found, "value not in list")
+  local init = { template = "SettingsCheckboxDropdownControlTemplate", cbSetting = cb, dropdownSetting = dd, found = found }
+  T.inits[cb.variable] = init; T.inits[dd.variable] = init
+  return init
+end
+function Mixin(o, ...) for _, m in ipairs({ ... }) do for k, v in pairs(m) do o[k] = v end end return o end
+DefaultTooltipMixin = { OnLoad = function() end, SetTooltipFunc = function(self, f) self.tooltipFunc = f end }
+NORMAL_FONT_COLOR = { r = 1, g = 0.82, b = 0 }
+GRAY_FONT_COLOR = { r = 0.5, g = 0.5, b = 0.5 }
+SOUNDKIT = { IG_MAINMENU_OPTION_CHECKBOX_ON = 856, IG_MAINMENU_OPTION_CHECKBOX_OFF = 857 }
+function PlaySound(kit) T.uiSounds = (T.uiSounds or 0) + 1 end
+-- Our own rows as the game would build them from Options.xml.
+function newRow(template)
+  local row = region("Frame"); row.font = { "x", 10, "" }
+  row.Text = region("FontString"); row.Text.font = { "x", 10, "" }
+  row.Tooltip = region("Frame")
+  function row:DesaturateHierarchy(v) row.desaturated = v end
+  if template == "AutoShotHelperChildCheckboxTemplate" then
+    Mixin(row, AutoShotHelperChildCheckboxMixin)
+    local box = region("CheckButton"); row.Checkbox = box
+    function box:SetChecked(v) box.checked = v end
+    function box:GetChecked() return box.checked end
+    function box:SetEnabled(v) box.enabled = v end
+    function box:IsEnabled() return box.enabled end
+    function box:Click() box.checked = not box.checked; box.scripts.OnClick(box) end
+  else
+    Mixin(row, AutoShotHelperChildSliderMixin)
+    local sw = { callbacks = {}, Slider = { value = 0 } }; row.SliderWithSteppers = sw
+    function sw.Slider:GetValue() return sw.Slider.value end
+    function sw:RegisterCallback(event, fn, owner) assert(event == "OnValueChanged" and owner); sw.callbacks[owner] = fn end
+    function sw:Init(value, lo, hi, steps, formatters)
+      assert(type(value) == "number" and hi > lo and steps == math.floor(steps) and formatters[1])
+      sw.Slider.value, sw.lo, sw.hi, sw.label, sw.live = value, lo, hi, formatters[1](value), true
+    end
+    function sw:SetValue(v) sw.Slider.value = v; if sw.live then for o, f in pairs(sw.callbacks) do f(o, v) end end end
+    function sw:SetEnabled(v) sw.enabled = v end
+    function sw:Release() sw.live = false end
+    function sw:Drag(v) assert(sw.enabled); sw:SetValue(v) end
+  end
+  return row
+end
+MinimalSliderWithSteppersMixin = { Label = { Right = 1 }, Event = { OnValueChanged = "OnValueChanged" } }
 function CreateSettingsListSectionHeaderInitializer(n) assert(type(n) == "string"); return { "header", n } end
 
 function fire(event, ...) for _, f in ipairs(T.frames) do if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end end end

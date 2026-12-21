@@ -1,11 +1,30 @@
 -- Options window: Esc > Options > AddOns > Auto Shot Helper, or /ash.
--- Only Blizzard's ready-made rows are used: custom rows built on its templates
--- would taint the whole settings list.
+--
+-- Most rows are Blizzard's ready-made ones. The two signals are Blizzard's
+-- "checkbox with a list" row: the list greys out by itself while the checkbox
+-- is off. The rows under the stop signal ("How early", "Only while moving")
+-- are our own (Options.xml), not Blizzard's rows tied to the checkbox:
+--   * Blizzard ties a row to a checkbox with initializer:SetParentInitializer,
+--     and the settings search reads that link outside its protected call
+--     (Blizzard_SettingsPanel.lua, OnSearchTextChanged): after a search the
+--     whole settings window, key bindings included, would run as this addon;
+--   * a row built on Blizzard's row template or mixin keeps copies of
+--     Blizzard's methods in our table, and the list reads the row outside its
+--     protection too.
+-- So our rows inherit no Blizzard row and take no Blizzard row mixin. Their
+-- mixins hold only Init and Release, which the list calls inside
+-- securecallfunction; everything else is set up there or runs on a click.
+-- The same scheme as in ChatPlayerInfo and LFGForever.
+--
+-- There is no checkbox for the game's own swing bars: changing the game's
+-- setting from addon code could taint the frames it shows.
 
 local _, ns = ...
 local L = ns.L
 
 local PREVIEW_DELAY = 0.2
+local CHILD_INDENT = 15 -- Blizzard's indent for rows under a checkbox
+local LABEL_INSET = 37  -- where the labels of all rows begin
 local categoryID
 
 -- Plays a sound once the value has stopped changing: dragging the volume
@@ -27,6 +46,130 @@ local function soundOptions()
     return container:GetData()
 end
 
+---------------------------------------------------------------------------
+-- Our rows under a checkbox
+---------------------------------------------------------------------------
+
+-- Done once per frame, inside the protected Init: the list reuses frames.
+local function firstInit(row)
+    if row.cbrHandles then return false end
+    row.cbrHandles = Settings.CreateCallbackHandleContainer()
+    Mixin(row.Tooltip, DefaultTooltipMixin)
+    row.Tooltip:OnLoad()
+    return true
+end
+
+-- The label and its tooltip, as Blizzard's rows under a checkbox have them.
+local function setLabel(row, initializer)
+    row.Text:SetText(initializer:GetName())
+    row.Text:SetPoint("LEFT", row, "LEFT", CHILD_INDENT + LABEL_INSET, 0)
+    row.Text:SetPoint("RIGHT", row, "CENTER", -85, 0)
+    local function initTooltip()
+        Settings.InitTooltip(initializer:GetName(), initializer:GetTooltip())
+    end
+    row.Tooltip:SetTooltipFunc(initTooltip)
+    return initTooltip
+end
+
+-- Usable only while the checkbox above is ticked.
+local function parentOn(row)
+    return row.data.parentSetting:GetValue() == true
+end
+
+local function colorText(row, enabled)
+    local color = enabled and NORMAL_FONT_COLOR or GRAY_FONT_COLOR
+    row.Text:SetTextColor(color.r, color.g, color.b)
+end
+
+-- Follow the setting itself (Defaults) and the checkbox above. A setting
+-- callback is called as (owner, setting, value).
+local function follow(row, update)
+    row.cbrHandles:SetOnValueChangedCallback(row.data.setting:GetVariable(), update, row)
+    row.cbrHandles:SetOnValueChangedCallback(row.data.parentSetting:GetVariable(), update, row)
+end
+
+-- Global: Options.xml names the mixins, and XML looks them up in _G.
+AutoShotHelperChildCheckboxMixin = {}
+local ChildCheckbox = AutoShotHelperChildCheckboxMixin
+
+local function updateCheckbox(row)
+    if not row.data then return end
+    local enabled = parentOn(row)
+    row.Checkbox:SetChecked(row.data.setting:GetValue() == true)
+    row.Checkbox:SetEnabled(enabled)
+    colorText(row, enabled)
+    row:DesaturateHierarchy(enabled and 0 or 1)
+end
+
+function ChildCheckbox:Init(initializer)
+    if firstInit(self) then
+        Mixin(self.Checkbox, DefaultTooltipMixin)
+        self.Checkbox:OnLoad()
+        -- A click on the label toggles the checkbox, as on Blizzard's rows.
+        self.Tooltip:SetScript("OnMouseUp", function()
+            if self.Checkbox:IsEnabled() then self.Checkbox:Click() end
+        end)
+        self.Checkbox:SetScript("OnClick", function(box)
+            if not self.data then return end
+            local value = box:GetChecked() and true or false
+            self.data.setting:SetValue(value)
+            PlaySound(value and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+        end)
+    end
+    self.data = initializer.data
+    self.Checkbox:SetTooltipFunc(setLabel(self, initializer))
+    follow(self, updateCheckbox)
+    updateCheckbox(self)
+end
+
+function ChildCheckbox:Release()
+    self.cbrHandles:Unregister()
+    self.data = nil
+end
+
+AutoShotHelperChildSliderMixin = {}
+local ChildSlider = AutoShotHelperChildSliderMixin
+
+local function updateSlider(row)
+    if not row.data then return end
+    local enabled = parentOn(row)
+    local value = row.data.setting:GetValue()
+    -- Only a real change: setting the same value back must not loop.
+    if math.abs(row.SliderWithSteppers.Slider:GetValue() - value) > 0.001 then
+        row.SliderWithSteppers:SetValue(value)
+    end
+    row.SliderWithSteppers:SetEnabled(enabled)
+    colorText(row, enabled)
+end
+
+function ChildSlider:Init(initializer)
+    if firstInit(self) then
+        self.SliderWithSteppers:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged,
+            function(_, value)
+                if self.data and value ~= self.data.setting:GetValue() then
+                    self.data.setting:SetValue(value)
+                end
+            end, self)
+    end
+    self.data = initializer.data
+    local options = self.data.options
+    self.SliderWithSteppers:Init(self.data.setting:GetValue(), options.minValue, options.maxValue,
+        options.steps, options.formatters)
+    setLabel(self, initializer)
+    follow(self, updateSlider)
+    updateSlider(self)
+end
+
+function ChildSlider:Release()
+    self.SliderWithSteppers:Release()
+    self.cbrHandles:Unregister()
+    self.data = nil
+end
+
+---------------------------------------------------------------------------
+-- The window
+---------------------------------------------------------------------------
+
 local function build()
     local category, layout = Settings.RegisterVerticalLayoutCategory("Auto Shot Helper")
 
@@ -46,30 +189,38 @@ local function build()
     end
 
     local function checkbox(key, label, tooltip, onChange)
-        return Settings.CreateCheckbox(category, register(key, label, onChange), tooltip)
+        Settings.CreateCheckbox(category, register(key, label, onChange), tooltip)
     end
 
-    local function slider(key, label, tooltip, low, high, step, format, onChange)
+    local function sliderOptions(low, high, step, format)
         local options = Settings.CreateSliderOptions(low, high, step)
         options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
             return format:format(math.floor(value + 0.5))
         end)
-        return Settings.CreateSlider(category, register(key, label, onChange), options, tooltip)
+        return options
     end
 
-    local function soundList(key, label, tooltip)
-        return Settings.CreateDropdown(category, register(key, label, preview), soundOptions, tooltip)
+    local function slider(key, label, tooltip, low, high, step, format, onChange)
+        Settings.CreateSlider(category, register(key, label, onChange), sliderOptions(low, high, step, format), tooltip)
     end
 
-    -- Indented under a checkbox and greyed out while it is off.
-    local function under(parent, key, child)
-        child:SetParentInitializer(parent, function() return ns.db[key] end)
+    -- A checkbox with its sound list in one row; the list previews the sound.
+    local function signal(key, kitKey, label, tooltip)
+        local enabled = register(key, label)
+        local kit = register(kitKey, L.SOUND_PICK, preview)
+        layout:AddInitializer(CreateSettingsCheckboxDropdownInitializer(enabled, label, tooltip,
+            kit, soundOptions, L.SOUND_PICK, L.SOUND_PICK_TIP))
+        return enabled
+    end
+
+    -- One of our rows, indented under a checkbox.
+    local function child(template, parent, setting, tooltip, options)
+        local data = Settings.CreateSettingInitializerData(setting, options, tooltip)
+        data.parentSetting = parent
+        layout:AddInitializer(Settings.CreateSettingInitializer(template, data))
     end
 
     section(L.SECTION_BAR)
-    local bars = Settings.RegisterProxySetting(category, "AutoShotHelper_blizzardBars", "boolean", L.BLIZZARD_BAR, true,
-        ns.SwingBarsEnabled, function(value) C_CVar.SetCVar("showSwingTimer", value and "1" or "0") end)
-    Settings.CreateCheckbox(category, bars, L.BLIZZARD_BAR_TIP)
     checkbox("zone", L.ZONE, L.ZONE_TIP)
     slider("standMs", L.STAND, L.STAND_TIP, ns.STAND_MIN, ns.STAND_MAX, 10, L.MS, ns.ForgetSamples)
     -- Stops are kept with the delay taken out only while it is added.
@@ -84,12 +235,11 @@ local function build()
     slider("volume", L.VOLUME, L.VOLUME_TIP, 0, 100, 5, L.PERCENT, function()
         preview(ns.db.sound and ns.db.soundKit or ns.db.shotKit)
     end)
-    local stop = checkbox("sound", L.SOUND, L.SOUND_TIP)
-    under(stop, "sound", soundList("soundKit", L.SOUND_PICK, L.SOUND_PICK_TIP))
-    under(stop, "sound", slider("leadMs", L.LEAD, L.LEAD_TIP, 0, 1000, 50, L.MS))
-    under(stop, "sound", checkbox("movingOnly", L.MOVING_ONLY, L.MOVING_ONLY_TIP))
-    local shot = checkbox("shotSound", L.SHOT, L.SHOT_TIP)
-    under(shot, "shotSound", soundList("shotKit", L.SOUND_PICK, L.SOUND_PICK_TIP))
+    local stop = signal("sound", "soundKit", L.SOUND, L.SOUND_TIP)
+    child("AutoShotHelperChildSliderTemplate", stop, register("leadMs", L.LEAD), L.LEAD_TIP,
+        sliderOptions(0, 1000, 50, L.MS))
+    child("AutoShotHelperChildCheckboxTemplate", stop, register("movingOnly", L.MOVING_ONLY), L.MOVING_ONLY_TIP)
+    signal("shotSound", "shotKit", L.SHOT, L.SHOT_TIP)
 
     section(L.SECTION_MINIMAP)
     local button = Settings.RegisterProxySetting(category, "AutoShotHelper_minimapButton", "boolean", L.MINIMAP_BUTTON,
