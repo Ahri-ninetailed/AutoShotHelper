@@ -184,6 +184,27 @@ L.execute('fire("PLAYER_ENTERING_WORLD", true, false)'); check(L,'NS.db.stats.sh
 L.execute('NS.db.stats="x"; NS.ShowStats()'); check(L,'type(NS.db.stats)=="table" and T.prints[#T.prints]:find("no shots")~=nil','bad saved statistics fixed')
 R=world(loc='ruRU'); R.execute('NS.db.stats={since=0, shots=4, ran=2, ranLate=1, ranLost=0.5, ranLostShots=0.26, stoodLate=0, stoodLost=0}; NS.ShowStats()')
 check(R,'T.prints[#T.prints-1]:find("потеряно 0,5 с ≈ 0,3 выстрела %(13%%%)")~=nil','Russian: decimal comma')
+# chat: learning messages and the statistics every few fights
+L=world(); check(L,'NS.db.learnMessages==true and NS.db.statsReport==false and NS.db.statsEvery==20','chat defaults: learning reported, no statistics after fights, every 20')
+check(L,'T.inits.AutoShotHelper_statsEvery.template=="AutoShotHelperChildSliderTemplate" and T.inits.AutoShotHelper_statsEvery.data.parentSetting==T.settings.AutoShotHelper_statsReport','how often: our slider row under its checkbox')
+L1=world(pre='AutoShotHelperDB={statsEvery=200}'); check(L1,'NS.db.statsEvery==50','bad saved interval fixed')
+FIGHT = """
+function fight(shots, ran)
+  fire("PLAYER_REGEN_DISABLED")
+  for i = 1, shots do
+    if ran then step(0.3); fire("PLAYER_STARTED_MOVING"); step(1.5); fire("PLAYER_STOPPED_MOVING"); step(0.7) else step(2.02) end
+    fire("PLAYER_SWING", 2, 2)
+  end
+  fire("PLAYER_REGEN_ENABLED")
+end
+"""
+L=world(); L.execute(FIGHT); L.execute('fire("START_AUTOREPEAT_SPELL"); fire("PLAYER_SWING",2,2); T.settings.AutoShotHelper_statsReport:SetValue(true); T.settings.AutoShotHelper_statsEvery:SetValue(5); n=#T.prints')
+L.execute('for i=1,4 do fight(2) end; fire("PLAYER_REGEN_DISABLED"); fire("PLAYER_REGEN_ENABLED")'); check(L,'#T.prints==n and NS.db.statsPeriod.fights==4','4 fights with shots and one without: nothing yet')
+L.execute('fight(2, true)'); check(L,'#T.prints==n+3 and T.prints[n+1]:find("last 5 fights: 10 shots")~=nil and T.prints[n+2]:find("After running: 2 shots, 2 of them late")~=nil','5th fight with shots: the statistics for those 5 fights')
+check(L,'NS.db.statsPeriod.fights==0 and NS.db.statsPeriod.shots==0 and NS.db.stats.shots==10','then that count starts over; the count since login goes on')
+L.execute('T.settings.AutoShotHelper_statsReport:SetValue(false); n=#T.prints; for i=1,5 do fight(1) end'); check(L,'#T.prints==n and NS.db.statsPeriod.fights==0','report off: silent, the count still starts over')
+L.execute('T.settings.AutoShotHelper_statsReport:SetValue(true); fight(1); fight(1); T.settings.AutoShotHelper_statsEvery:SetValue(10)'); check(L,'NS.db.statsPeriod.fights==0','changing how often starts the count over')
+L.execute('fire("PLAYER_REGEN_DISABLED"); step(2.02); fire("PLAYER_SWING",2,2); T.settings.AutoShotHelper_statsEvery:SetValue(5); step(2.02); fire("PLAYER_SWING",2,2); fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.statsPeriod.fights==1 and NS.db.statsPeriod.shots==1','changed during a fight: that fight still counts, with the shots after the change')
 # ---- learning the stand-still time
 CYCLE = """
 function cycle(lead, late, opts)
@@ -322,6 +343,8 @@ L=rworld(); L.execute('T.settings.AutoShotHelper_sound:SetValue(false); for i=1,
 L=rworld(); L.execute('T.settings.AutoShotHelper_learnLead:SetValue(false); for i=1,12 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'#NS.db.reactions==0 and NS.db.leadMs==250','reaction learning off')
 L.execute('T.settings.AutoShotHelper_learnLead:SetValue(true); for i=1,10 do react(0.4) end; fire("PLAYER_REGEN_ENABLED"); T.settings.AutoShotHelper_learnLead:SetValue(false); fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==300','turned off after a step: the time stays where it is')
 L=rworld(); L.execute('T.settings.AutoShotHelper_learn:SetValue(false); for i=1,10 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==300','length learning off: reaction learning still works')
+L=lworld(); L.execute('T.settings.AutoShotHelper_learnMessages:SetValue(false); for i=1,10 do cycle(0.97, 0.5) end; n=#T.prints; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.standMs==750 and #T.prints==n','learning messages off: it learns quietly')
+L=rworld(); L.execute('T.settings.AutoShotHelper_learnMessages:SetValue(false); for i=1,10 do react(0.4) end; n=#T.prints; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==300 and #T.prints==n','the same for How early')
 L=rworld(); L.execute('T.settings.AutoShotHelper_movingOnly:SetValue(true); for i=1,10 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==300','"only while moving" works with it')
 L.execute('for i=1,30 do react(0.4) end'); check(L,'#NS.db.reactions==20','only the last 20 kept')
 L.execute('T.settings.AutoShotHelper_leadMs:SetValue(500)'); check(L,'#NS.db.reactions==0 and NS.db.leadMs==500','slider by hand forgets the reactions')

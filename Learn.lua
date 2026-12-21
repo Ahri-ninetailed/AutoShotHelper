@@ -149,7 +149,7 @@ local function adjust()
     if target == current then return end
     db.standMs = target
     ns.Refresh()
-    ns.Say(L.LEARNED:format(current, target, #db.samples))
+    if db.learnMessages then ns.Say(L.LEARNED:format(current, target, #db.samples)) end
 end
 
 -- The "How early" that leaves time for REACT_SHARE of the reactions.
@@ -170,7 +170,7 @@ local function adjustLead()
     local target = math.max(current - MAX_STEP_MS, math.min(current + MAX_STEP_MS, wanted))
     db.leadMs = target
     ns.Refresh()
-    ns.Say(L.LEARNED_LEAD:format(current, target, #db.reactions))
+    if db.learnMessages then ns.Say(L.LEARNED_LEAD:format(current, target, #db.reactions)) end
 end
 
 -- Called by Core.lua when the stop signal plays.

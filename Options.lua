@@ -189,7 +189,9 @@ local function build()
     end
 
     local function checkbox(key, label, tooltip, onChange)
-        Settings.CreateCheckbox(category, register(key, label, onChange), tooltip)
+        local setting = register(key, label, onChange)
+        Settings.CreateCheckbox(category, setting, tooltip)
+        return setting
     end
 
     local function sliderOptions(low, high, step, format)
@@ -250,7 +252,14 @@ local function build()
         section(L.SECTION_STATS)
         layout:AddInitializer(CreateSettingsButtonInitializer(L.STATS, L.STATS_BUTTON,
             function() ns.ShowStats() end, L.STATS_TIP, true))
+    else
+        section(L.SECTION_STATS)
     end
+    -- Turning the report on, or changing how often, starts its count over.
+    local report = checkbox("statsReport", L.STATS_REPORT, L.STATS_REPORT_TIP, ns.ResetStatsPeriod)
+    child("AutoShotHelperChildSliderTemplate", report, register("statsEvery", L.STATS_EVERY, ns.ResetStatsPeriod),
+        L.STATS_EVERY_TIP, sliderOptions(ns.STATS_EVERY_MIN, ns.STATS_EVERY_MAX, 5, L.EVERY_FIGHTS))
+    checkbox("learnMessages", L.LEARN_MESSAGES, L.LEARN_MESSAGES_TIP)
 
     section(L.SECTION_MINIMAP)
     local button = Settings.RegisterProxySetting(category, "AutoShotHelper_minimapButton", "boolean", L.MINIMAP_BUTTON,

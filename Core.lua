@@ -54,6 +54,8 @@ end
 
 -- Range of the stand-still time, for the slider and for learning.
 ns.STAND_MIN, ns.STAND_MAX = 500, 1000
+-- How often the statistics may come by themselves, in fights.
+ns.STATS_EVERY_MIN, ns.STATS_EVERY_MAX = 5, 50
 
 ns.DEFAULTS = {
     zone = true,
@@ -76,6 +78,10 @@ ns.DEFAULTS = {
     shotSound = false,
     shotKit = 1212,
     shotMovingOnly = false,
+    -- Chat: the learning reports, and the statistics every few fights.
+    learnMessages = true,
+    statsReport = false,
+    statsEvery = 20,
 }
 
 local db
@@ -490,6 +496,7 @@ local function start()
     if not isListedSound(db.shotKit) then db.shotKit = ns.DEFAULTS.shotKit end
     db.volume = math.max(0, math.min(db.volume, 100))
     db.standMs = math.max(ns.STAND_MIN, math.min(db.standMs, ns.STAND_MAX))
+    db.statsEvery = math.max(ns.STATS_EVERY_MIN, math.min(db.statsEvery, ns.STATS_EVERY_MAX))
     -- Minimap button and the game's addon menu (LibDBIcon keeps its state here).
     if type(db.minimap) ~= "table" then db.minimap = { showInCompartment = true } end
     attach()

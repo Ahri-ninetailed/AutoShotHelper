@@ -12,6 +12,7 @@ local L = {
     MINIMAP_HINT_STATS = "Right-click: statistics",
     STATS_NONE = "no shots since you logged in (%s).",
     STATS_SINCE = "since you logged in (%s): %d shots.",
+    STATS_PERIOD = "last %d fights: %d shots.",
     STATS_RAN = "After running: %d shots, %d of them late, %s s lost ≈ %s shots (%d%%).",
     STATS_STOOD = "Without running: %d shots, %d of them late, %s s lost (not facing the target, out of reach and the like).",
     STATS_REACT = "You usually stop %s s after the stop signal; \"How early\" is %d ms.",
@@ -57,10 +58,17 @@ local L = {
     SHOT_MOVING_ONLY_TIP = "Play the shot signal only if you moved before this shot, that is, while you run between shots. When you stand and shoot, it stays silent. The shot after which you start running is silent too: before it you were standing.",
 
     -- Options: statistics
-    SECTION_STATS = "Statistics",
+    SECTION_STATS = "Chat and statistics",
     STATS = "Running and late shots",
     STATS_BUTTON = "Show in chat",
     STATS_TIP = "Shows in the chat how many shots came late since you logged in, after running and without it, and how much time that cost. It adds up the red numbers above the bar, so you can see whether running between shots pays off.\n\nAlso: right-click the minimap button or type /ash stats. It starts over each time you log in; /reload keeps it.",
+    STATS_REPORT = "Statistics after fights",
+    STATS_REPORT_TIP = "Every few fights in which you shot, shows the same statistics in the chat, but only for those fights: you can see whether you are getting better.",
+    STATS_EVERY = "How often",
+    STATS_EVERY_TIP = "After how many fights to show the statistics. Only fights in which you shot count.",
+    EVERY_FIGHTS = "every %d fights",
+    LEARN_MESSAGES = "Report learning in chat",
+    LEARN_MESSAGES_TIP = "A line in the chat each time the addon moves \"Stand-still time\" or \"How early\" after a fight.\n\nTurned off, the learning goes on quietly: the sliders show the values.",
 
     -- Options: minimap
     SECTION_MINIMAP = "Minimap",
@@ -105,6 +113,7 @@ if GetLocale() == "ruRU" then
     L.MINIMAP_HINT_STATS = "Правый клик: статистика"
     L.STATS_NONE = "с входа в игру (%s) выстрелов не было."
     L.STATS_SINCE = "с входа в игру (%s): выстрелов %d."
+    L.STATS_PERIOD = "за последние %d боёв: выстрелов %d."
     L.STATS_RAN = "После бега: выстрелов %d, опоздали %d, потеряно %s с ≈ %s выстрела (%d%%)."
     L.STATS_STOOD = "Без бега: выстрелов %d, опоздали %d, потеряно %s с (не лицом к цели, цель вне досягаемости и т. п.)."
     L.STATS_REACT = "После сигнала «остановись» вы обычно встаёте через %s с; «Насколько раньше» сейчас %d мс."
@@ -146,10 +155,17 @@ if GetLocale() == "ruRU" then
     L.SHOT_TIP = "Звук в момент каждого автоматического выстрела: можно снова бежать. Звук выбирается в списке рядом."
     L.SHOT_MOVING_ONLY_TIP = "Подавать сигнал выстрела, только если перед этим выстрелом вы двигались, то есть когда вы бегаете между выстрелами. Если стоите и стреляете, он молчит. Выстрел, после которого вы только начинаете бежать, тоже без звука: перед ним вы стояли."
 
-    L.SECTION_STATS = "Статистика"
+    L.SECTION_STATS = "Чат и статистика"
     L.STATS = "Бег и опоздания"
     L.STATS_BUTTON = "Показать в чате"
     L.STATS_TIP = "Показывает в чате, сколько выстрелов опоздало с входа в игру, после бега и без него, и сколько времени это стоило. Это сумма красных цифр над полосой: по ней видно, окупается ли бег между выстрелами.\n\nЕщё: правый клик по кнопке у миникарты или команда /ash stats. Начинается заново при каждом входе в игру; /reload её не сбрасывает."
+    L.STATS_REPORT = "Статистика после боёв"
+    L.STATS_REPORT_TIP = "Раз в несколько боёв, где вы стреляли, показывает в чате ту же статистику, но только за эти бои: видно, становится ли лучше."
+    L.STATS_EVERY = "Как часто"
+    L.STATS_EVERY_TIP = "Через сколько боёв показывать статистику. Считаются только бои, где вы стреляли."
+    L.EVERY_FIGHTS = "раз в %d боёв"
+    L.LEARN_MESSAGES = "Сообщать о подстройке"
+    L.LEARN_MESSAGES_TIP = "Строка в чате каждый раз, когда аддон после боя сдвигает «Сколько стоять» или «Насколько раньше».\n\nЕсли выключить, подстройка продолжит работать молча: значения видны на ползунках."
 
     L.SECTION_MINIMAP = "Миникарта"
     L.MINIMAP_BUTTON = "Кнопка у миникарты"
