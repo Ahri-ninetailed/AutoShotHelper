@@ -30,6 +30,11 @@ local MIN_GAIN = 3
 -- The time is set this much above the shortest stop that was on time (or the
 -- longest that was late): the network delay jitters from shot to shot.
 local MARGIN_MS = 20
+-- Learning never makes the zone longer than this (ms). The game needs about
+-- 550-600; more could only come from shots held up by something else, such as
+-- a lag spike, and the player would stand for nothing. By hand the slider
+-- still goes up to ns.STAND_MAX.
+ns.STAND_LEARN_MAX = 800
 
 -- Only stops that came this long after the stop signal, while running when it
 -- played, are reactions to it: sooner, the player was stopping anyway; later,
@@ -38,9 +43,11 @@ local REACT_MIN, REACT_MAX = 0.1, 0.8
 local REACT_SAMPLES, REACT_MIN_SAMPLES = 20, 10
 -- The signal comes early enough for this share of the reactions.
 local REACT_SHARE = 0.8
--- Learning keeps "How early" within these (ms). The top one also stops a
--- runaway if the player stops at the orange zone rather than at the sound.
-ns.LEAD_LEARN_MIN, ns.LEAD_LEARN_MAX = 150, 600
+-- Learning keeps "How early" within these (ms). Over half a second after the
+-- sound the player was not listening for it, and an earlier signal would only
+-- make them stand longer. The top also stops a runaway if the player stops at
+-- the orange zone rather than at the sound.
+ns.LEAD_LEARN_MIN, ns.LEAD_LEARN_MAX = 150, 500
 -- A smaller difference is noise.
 local LEAD_DEADBAND_MS = 20
 
@@ -135,7 +142,7 @@ local function adjust()
     local current = db.standMs
     local best, bestCost = ns.BestStandMs(db.samples, current)
     if misfit(db.samples, current) - bestCost < MIN_GAIN then return end
-    local wanted = math.min(ns.STAND_MAX, best + MARGIN_MS)
+    local wanted = math.min(ns.STAND_LEARN_MAX, best + MARGIN_MS)
     -- The margin never makes a time longer when the stops ask for a shorter one.
     if best < current then wanted = math.min(wanted, current) end
     local target = math.max(current - MAX_STEP_MS, math.min(current + MAX_STEP_MS, wanted))

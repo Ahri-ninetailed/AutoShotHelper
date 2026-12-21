@@ -193,6 +193,8 @@ L.execute('T.settings.AutoShotHelper_addLatency:SetValue(false)'); check(L,'#NS.
 # limits
 L=lworld(); L.execute('for i=1,10 do cycle(0.97, 0.5) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.standMs==750','at most 50 ms per fight')
 L.execute('fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.standMs==800','next fight: next step')
+L.execute('for i=1,10 do cycle(0.97, 0.5) end; fire("PLAYER_REGEN_ENABLED"); fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.standMs==800','learning never goes above 800 ms')
+L.execute('T.settings.AutoShotHelper_standMs:SetValue(950)'); check(L,'NS.db.standMs==950','by hand it still can')
 L=lworld(); L.execute('for i=1,7 do cycle(0.4, 0.5) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.standMs==700','fewer than 8 stops: wait')
 L=lworld(); L.execute('for i=1,10 do cycle(0.62, 0.02) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.standMs==650 and NS.db.samples[1].ms==550','on time with shorter stops: zone shrinks by one step')
 L=lworld(); L.execute('T.settings.AutoShotHelper_learn:SetValue(false); for i=1,10 do cycle(0.97, 0.5) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.standMs==700','learning off')
@@ -283,7 +285,7 @@ L.execute('T.settings.AutoShotHelper_leadMs:SetValue(500)'); check(L,'#NS.db.rea
 L=world()
 L.execute('function rep(v,n,t) t=t or {} for i=1,n do t[#t+1]=v end return t end')
 check(L,'NS.WantedLeadMs(rep(200,8,rep(700,2)))==200','8 of 10 in time: two slow ones do not move it')
-check(L,'NS.WantedLeadMs(rep(200,7,rep(700,3)))==600','three slow ones of 10: earlier, but never over 600')
+check(L,'NS.WantedLeadMs(rep(200,7,rep(700,3)))==500','three slow ones of 10: earlier, but never over 500')
 check(L,'NS.WantedLeadMs(rep(120,10))==150 and NS.WantedLeadMs(rep(333,10))==340','at least 150; rounded up to 10 ms')
 L.execute("""me={} for _,v in ipairs({110,110,110,120,130,130,130,140,150,170,170,170,180,180,210,210,230,230,240,250,260,260,270,290,290,290,290,300,310,330,370,370,370,370,380,380,380,380,410,440,440,440,450,510,530,600,640,700}) do me[#me+1]=v end""")
 check(L,'NS.WantedLeadMs(me)==410','the user\'s 48 reactions from 2026-12-21: 410 ms')
