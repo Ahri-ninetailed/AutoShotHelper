@@ -145,8 +145,8 @@ local function snapped(units, minPixels)
 end
 
 -- The range strip takes the same share of the bar's height at any Edit Mode
--- height: 3 units on the standard bar (22 units inside its frame), about one
--- pixel on the lowest one (7 units), where 3 units covered half the bar.
+-- height: 3 units on the standard bar (22 units inside its frame), two pixels
+-- on the lowest one (7 units), where 3 units covered half the bar.
 local STRIP_UNITS, STANDARD_HEIGHT = 3, 22
 local stripForHeight
 
@@ -159,7 +159,7 @@ local function sizeLines()
     if readable(height, "number") and height > 0 then
         units = math.min(STRIP_UNITS, height * STRIP_UNITS / STANDARD_HEIGHT)
     end
-    rangeStrip:SetHeight(snapped(units, 1))
+    rangeStrip:SetHeight(snapped(units, 2))
 end
 
 local function hideMarks()
