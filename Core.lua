@@ -61,12 +61,15 @@ ns.DEFAULTS = {
     zone = true,
     -- The zone turns red while the player runs inside it.
     zoneRed = true,
+    -- The thin line a little before the zone: time to stop. The zone, the line
+    -- and the stop signal are turned on and off each on its own.
+    stopLine = true,
     -- Measured in game (2026-12-21): with the world latency taken out, stops
     -- 0.52 s or less before the shot were late and 0.54 s or more were on time.
     -- 600 leaves a margin; learning finds the player's own value from there.
     standMs = 600,
     learn = true,
-    -- Fit "How early" to how soon the player stops after the stop signal.
+    -- Fit leadMs to how soon the player stops after the line or the sound.
     learnLead = true,
     addLatency = true,
     range = true,
@@ -75,6 +78,7 @@ ns.DEFAULTS = {
     sound = true,
     soundKit = 1212,
     volume = 100,
+    -- How long before the zone the line stands and the stop signal plays.
     -- Starts a little early: a late stop costs about 0.5 s, an early one about
     -- 0.1 s. "Fit to my reaction" moves it from there (in game it settled
     -- between 310 and 450).
@@ -159,12 +163,18 @@ local function standSeconds()
     return ms / 1000
 end
 
--- When the stop signal of cycle s plays, in seconds before the shot; nil when
--- it is off or the cycle is too short to leave room for it. On a fast bow (or
--- with a long "How early") it comes MIN_SIGNAL_GAP after the shot instead, as
--- long as that is still before the zone.
+-- The moment to stop is shown by the thin line, by the stop signal or by both.
+function ns.StopMomentOn()
+    return db.sound or db.stopLine
+end
+
+-- The moment to stop in cycle s, in seconds before the shot: the line stands
+-- there and the stop signal plays then. nil when both are off or the cycle is
+-- too short to leave room for it. On a fast bow (or with a long leadMs) it
+-- comes MIN_SIGNAL_GAP after the shot instead, as long as that is still before
+-- the zone.
 local function signalSeconds(s)
-    if not db.sound then return nil end
+    if not ns.StopMomentOn() then return nil end
     local at = math.min(s.stand + db.leadMs / 1000, s.duration - MIN_SIGNAL_GAP)
     if at < s.stand then return nil end
     return at
@@ -241,7 +251,7 @@ end
 local function drawMarks(m, s)
     if not m then return end
     local width = m.bar:GetWidth()
-    if not s.deadline or editMode or not db.zone or not readable(width, "number") or width <= 0 then
+    if not s.deadline or editMode or not (db.zone or db.stopLine) or not readable(width, "number") or width <= 0 then
         hideMarks(m)
         return
     end
@@ -249,11 +259,11 @@ local function drawMarks(m, s)
     sizeLines(m)
     m.zone:SetWidth(math.max(1, width * math.min(1, s.stand / s.duration)))
     paint(m, runningInZone(s))
-    m.zone:Show()
-    m.zoneLine:Show()
+    m.zone:SetShown(db.zone)
+    m.zoneLine:SetShown(db.zone)
 
     local signalAt = s.signalAt
-    if signalAt and db.leadMs > 0 and not s.ended then
+    if db.stopLine and signalAt and not s.ended then
         local x = width * (1 - signalAt / s.duration)
         m.signalLine:ClearAllPoints()
         m.signalLine:SetPoint("TOP", m.bar, "TOPLEFT", x, 0)
@@ -267,7 +277,7 @@ end
 -- Each frame of a cycle: the zone's colour, and a bar that was resized or has
 -- just got its size.
 local function followMarks(m, s)
-    if not m or not db.zone or editMode then return end
+    if not m or not (db.zone or db.stopLine) or editMode then return end
     if m.bar:GetWidth() ~= m.drawnWidth then drawMarks(m, s) end
     paint(m, runningInZone(s))
 end
@@ -383,15 +393,28 @@ local function stopSwing()
     hideMarks(real)
 end
 
+-- "Only when I run": any movement since the last shot counts, so a player who
+-- stopped a little early still hears the stop signal.
+local function stopSignalWanted(s)
+    return db.sound and (s.moved or not db.movingOnly)
+end
+
+-- False too while the game hides the bar itself.
+local function lineSeen(m)
+    if not m then return false end
+    local seen = m.signalLine:IsVisible()
+    return readable(seen, "boolean") and seen
+end
+
 local function updateSwing()
     local remaining = swing.deadline - GetTime()
     if not swing.warned and swing.signalAt and remaining <= swing.signalAt then
         swing.warned = true
-        -- "Only when I run": any movement since the last shot counts, so a
-        -- player who stopped a little early still hears it.
-        if autoRepeat and (swing.moved or not db.movingOnly) then
-            ns.Play(db.soundKit)
-            if ns.StopSignalPlayed then ns.StopSignalPlayed() end
+        if autoRepeat then
+            local heard = stopSignalWanted(swing)
+            if heard then ns.Play(db.soundKit) end
+            -- Only a moment the player could notice says how fast they react.
+            if (heard and db.volume > 0) or lineSeen(real) then ns.StopMomentShown() end
         end
     end
     if remaining <= 0 then
@@ -607,7 +630,7 @@ local function updateDemo()
     local remaining = demo.deadline - now
     if not demo.warned and demo.signalAt and remaining <= demo.signalAt then
         demo.warned = true
-        if demo.moved or not db.movingOnly then ns.Play(db.soundKit) end
+        if stopSignalWanted(demo) then ns.Play(db.soundKit) end
     end
     if remaining > 0 then
         preview.bar:SetValue(1 - remaining / demo.duration)
@@ -668,17 +691,21 @@ function ns.TogglePreview()
     if not ns.SwingBarsEnabled() then ns.Say(L.TEST_BARS_OFF) end
 end
 
+-- New settings in the middle of cycle s.
+local function refreshCycle(m, s)
+    s.stand = standSeconds()
+    s.signalAt = signalSeconds(s)
+    -- The moment to stop is now in the past: a late signal would only mislead,
+    -- and the stop after it would count as a reaction.
+    if s.signalAt and s.deadline - GetTime() < s.signalAt then s.warned = true end
+    drawMarks(m, s)
+end
+
 -- Called by the options window after any change.
 function ns.Refresh()
-    if swing.deadline then
-        swing.stand = standSeconds()
-        swing.signalAt = signalSeconds(swing)
-        drawMarks(real, swing)
-    end
+    if swing.deadline then refreshCycle(real, swing) end
     if demo.deadline then
-        demo.stand = standSeconds()
-        demo.signalAt = signalSeconds(demo)
-        drawMarks(preview.marks, demo)
+        refreshCycle(preview.marks, demo)
         previewTimeSize()
     end
     applyTimerSize()
@@ -758,7 +785,7 @@ function handlers.PLAYER_LOGIN()
     ns.SetupMinimap()
     -- Said once, not at every login: the bars may be off on purpose, for the
     -- sounds alone. Said again if they are turned on and off again.
-    local marks = db.zone or db.range or db.lateText
+    local marks = db.zone or db.stopLine or db.range or db.lateText
     if ns.SwingBarsEnabled() then
         db.barOffSaid = nil
         if not real and not attachFailed then ns.Say(L.BAR_MISSING) end
@@ -773,6 +800,9 @@ local function start()
     AutoShotHelperDB = AutoShotHelperDB or {}
     db = AutoShotHelperDB
     ns.db = db
+    -- Until 1.2.0 turning the zone off hid the line too: whoever wanted no
+    -- marks then does not get a new one now.
+    if db.stopLine == nil and db.zone == false then db.stopLine = false end
     for key, value in pairs(ns.DEFAULTS) do
         if type(db[key]) ~= type(value) then db[key] = value end
     end

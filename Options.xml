@@ -1,7 +1,7 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\FrameXML\UI.xsd">
 	<!--
-		Rows under the stop signal checkbox: indented and greyed out while it is
-		off. Laid out like Blizzard's rows: the label Text, a Tooltip hover area
+		Rows that grey out with another setting, most of them indented under a
+		checkbox. Laid out like Blizzard's rows: the label Text, a Tooltip hover area
 		over it with its HoverBackground, the control from the row's centre
 		minus 80 (Blizzard_SettingControls.xml / .lua).
 

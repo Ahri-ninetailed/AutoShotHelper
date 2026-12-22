@@ -54,7 +54,7 @@ L.execute('T.bar.width=300; step(0.02)'); check(L,'math.abs(zone.width-150)<1e-6
 L.execute('T.callbacks["EditMode.Enter"](); step(0.02)'); check(L,'not zone.shown','hidden in Edit Mode')
 L.execute('T.callbacks["EditMode.Exit"](); step(0.02)'); check(L,'zone.shown','back after Edit Mode')
 L.execute('fire("WEAPON_SLOT_CHANGED")'); check(L,'not zone.shown','hidden after weapon change')
-L.execute('T.settings.AutoShotHelper_zone:SetValue(false); fire("PLAYER_SWING",2,2); step(0.1)'); check(L,'not zone.shown and not cl.shown','zone off'); L.execute('n=#T.sounds; step(2)'); check(L,'#T.sounds==n+1','sound works with zone off')
+L.execute('T.settings.AutoShotHelper_zone:SetValue(false); fire("PLAYER_SWING",2,2); step(0.1)'); check(L,'not zone.shown and cl.shown','zone off: the line stays'); L.execute('n=#T.sounds; step(2)'); check(L,'#T.sounds==n+1','sound works with zone off')
 L.execute('T.settings.AutoShotHelper_zone:SetValue(true); fire("PLAYER_SWING",0.5,2); step(0.6)'); check(L,'true','swing shorter than the zone')
 for d,r,shown in ((6,'false',True),(20,'true',False),(50,'false',True),(3,'false',True),(20,'true',False)):
     L.execute(f'T.target=1; T.dist={d}; T.inRange={r}; step(0.1)'); check(L,('strip.shown and strip.color[1]==1 and strip.color[2]==0.2' if shown else 'not strip.shown'),f'range {d} yd')
@@ -86,19 +86,24 @@ L=world(pre='AutoShotHelperDB={version=2, soundKit=3175, shotKit=120, volume=100
 L=world(pre='AutoShotHelperDB={version=2, volume=500}'); check(L,'NS.db.volume==100','volume above 100 % from v0.3/0.4 clamped to 100')
 
 L=world(pre='AutoShotHelperDB=nil'); check(L,'NS.db.standMs==600 and NS.DEFAULTS.standMs==600','new player starts at 600 ms')
-check(L,'NS.db.leadMs==350 and NS.db.movingOnly==true and NS.db.soundKit==1212 and NS.db.shotSound==false','new player: How early 350 ms, the stop signal only when running, chain')
-check(L,'#T.prints==1 and T.prints[1]:find("stand still while the bar is in the orange part")~=nil and T.prints[1]:find("/ash")~=nil','first run: one welcome line')
+check(L,'NS.db.leadMs==350 and NS.db.movingOnly==true and NS.db.soundKit==1212 and NS.db.shotSound==false','new player: 350 ms before the zone, the stop signal only when running, chain')
+check(L,'#T.prints==1 and T.prints[1]:find("stand still while the bar is in the orange zone")~=nil and T.prints[1]:find("/ash")~=nil','first run: one welcome line')
 L2=world(pre='AutoShotHelperDB={}'); check(L2,'#T.prints==0','settings already saved (next login, or a 1.0.0 player): no welcome')
 # ---- options that depend on a checkbox
 L=world()
 check(L,'(function() for _,i in pairs(T.inits) do if i.parent or i.predicate then return false end end return true end)()','no Blizzard parent link anywhere (it taints the settings search)')
 check(L,'T.inits.AutoShotHelper_sound.template=="SettingsCheckboxDropdownControlTemplate" and T.inits.AutoShotHelper_soundKit==T.inits.AutoShotHelper_sound and T.inits.AutoShotHelper_sound.found=="Chain"','stop signal: checkbox with its sound list')
 check(L,'T.inits.AutoShotHelper_shotSound.template=="SettingsCheckboxDropdownControlTemplate" and T.inits.AutoShotHelper_shotKit==T.inits.AutoShotHelper_shotSound and T.inits.AutoShotHelper_shotSound.found=="Chain"','shot signal: checkbox with its sound list')
-check(L,'T.inits.AutoShotHelper_leadMs.template=="AutoShotHelperChildSliderTemplate" and T.inits.AutoShotHelper_leadMs.data.parentSetting==T.settings.AutoShotHelper_sound','how early: our slider row under the stop signal')
-check(L,'T.inits.AutoShotHelper_learnLead.template=="AutoShotHelperChildCheckboxTemplate" and T.inits.AutoShotHelper_learnLead.data.parentSetting==T.settings.AutoShotHelper_sound','fit to my reaction: our checkbox row under the stop signal')
-check(L,'T.inits.AutoShotHelper_movingOnly.template=="AutoShotHelperChildCheckboxTemplate" and T.inits.AutoShotHelper_movingOnly.data.parentSetting==T.settings.AutoShotHelper_sound','only when I run: our checkbox row under the stop signal')
+check(L,'T.inits.AutoShotHelper_stopLine.template==nil and NS.DEFAULTS.stopLine==true','thin line: a plain checkbox of its own, on by default')
+FORSTOP='(function(d,i) return d.indented==i and #d.follows==2 and d.follows[1]==T.settings.AutoShotHelper_stopLine and d.follows[2]==T.settings.AutoShotHelper_sound end)(T.inits.AutoShotHelper_%s.data,%s)'
+check(L,'T.inits.AutoShotHelper_leadMs.template=="AutoShotHelperChildSliderTemplate" and '+FORSTOP%('leadMs','false'),'how early to warn: our slider row for the line and the stop signal')
+check(L,'T.inits.AutoShotHelper_learnLead.template=="AutoShotHelperChildCheckboxTemplate" and '+FORSTOP%('learnLead','true'),'fit to my reaction: our checkbox row for both, indented under it')
+for k in ('learn','addLatency'): check(L,'(function(i) return i.template=="AutoShotHelperChildCheckboxTemplate" and i.data.indented==true and #i.data.follows==0 and i.data.usable()==true end)(T.inits.AutoShotHelper_%s)'%k,k+': indented under the stand-still time, always usable')
+L.execute('order="" for _,r in ipairs(T.rows) do order=order..tostring(r[2]).."|" end')
+check(L,'order:find("Bar|Orange zone: stand still|Turn red if I am still running|Thin line: time to stop|Red strip: out of reach|Red number: late shot|Time text size|When to stop|Stand-still time|Fit to my shots|Add network delay|How early to warn|Fit to my reaction|Sounds|Volume|Stop signal|Only when I run|Shot signal|Only when I run|",1,true)==1','the rows in order: what you see, when, what you hear')
+check(L,'T.inits.AutoShotHelper_movingOnly.template=="AutoShotHelperChildCheckboxTemplate" and T.inits.AutoShotHelper_movingOnly.data.follows[1]==T.settings.AutoShotHelper_sound and T.inits.AutoShotHelper_movingOnly.data.indented==true','only when I run: our checkbox row under the stop signal')
 L.execute('row=newRow("AutoShotHelperChildCheckboxTemplate"); row:Init(T.inits.AutoShotHelper_movingOnly)')
-check(L,'row.Text.text=="Only when I run" and row.Checkbox.checked==false and row.Checkbox.enabled==true and row.Text.textColor[1]==1 and row.desaturated==0','checkbox row: label, value, enabled')
+check(L,'row.Text.text=="Only when I run" and row.Checkbox.checked==false and row.Checkbox.enabled==true and row.Text.textColor[1]==1 and row.desaturated==0 and row.Text.fontObject=="GameFontNormalSmall" and row.Text.points[1][4]==15+37','checkbox row under a checkbox: label indented and small, value, enabled')
 L.execute('row.Tooltip.tooltipFunc()'); check(L,'T.tooltip[1]=="Only when I run" and T.tooltip[2]:find("moved since the previous shot")~=nil','checkbox row: tooltip')
 L.execute('row.Checkbox:Click()'); check(L,'NS.db.movingOnly==true and T.uiSounds==1','click saves the value')
 L.execute('row.Tooltip.scripts.OnMouseUp()'); check(L,'NS.db.movingOnly==false and row.Checkbox.checked==false','click on the label toggles it')
@@ -108,13 +113,23 @@ L.execute('T.settings.AutoShotHelper_sound:SetValue(true); T.settings.AutoShotHe
 L.execute('row:Release(); T.settings.AutoShotHelper_movingOnly:SetValue(false)'); check(L,'row.Checkbox.checked==true and row.data==nil','released: follows nothing')
 L.execute('row:Init(T.inits.AutoShotHelper_movingOnly)'); check(L,'row.Checkbox.checked==false','reused frame shows the current value')
 L.execute('srow=newRow("AutoShotHelperChildSliderTemplate"); srow:Init(T.inits.AutoShotHelper_leadMs)')
-check(L,'srow.Text.text=="How early" and srow.SliderWithSteppers.Slider.value==250 and srow.SliderWithSteppers.label=="250 ms" and srow.SliderWithSteppers.lo==0 and srow.SliderWithSteppers.hi==1000 and srow.SliderWithSteppers.enabled==true','slider row: label, value, range')
+check(L,'srow.Text.text=="How early to warn" and srow.Text.fontObject=="GameFontNormal" and srow.Text.points[1][4]==37 and srow.SliderWithSteppers.Slider.value==250 and srow.SliderWithSteppers.label=="250 ms" and srow.SliderWithSteppers.lo==0 and srow.SliderWithSteppers.hi==1000 and srow.SliderWithSteppers.enabled==true','slider row: label, value, range')
 L.execute('srow.SliderWithSteppers:Drag(400)'); check(L,'NS.db.leadMs==400','dragging saves the value')
 L.execute('T.settings.AutoShotHelper_leadMs:SetValue(300)'); check(L,'srow.SliderWithSteppers.Slider.value==300 and NS.db.leadMs==300','change from elsewhere moves the slider, no loop')
-L.execute('T.settings.AutoShotHelper_sound:SetValue(false)'); check(L,'srow.SliderWithSteppers.enabled==false and srow.Text.textColor[1]==0.5','greyed out while the stop signal is off')
-L.execute('T.settings.AutoShotHelper_sound:SetValue(true)'); check(L,'srow.SliderWithSteppers.enabled==true','enabled again')
+L.execute('T.settings.AutoShotHelper_sound:SetValue(false)'); check(L,'srow.SliderWithSteppers.enabled==true','the stop signal off: the line still uses it')
+L.execute('T.settings.AutoShotHelper_stopLine:SetValue(false)'); check(L,'srow.SliderWithSteppers.enabled==false and srow.Text.textColor[1]==0.5','both off: greyed out')
+L.execute('T.settings.AutoShotHelper_sound:SetValue(true)'); check(L,'srow.SliderWithSteppers.enabled==true','the sound alone: enabled again')
+L.execute('T.settings.AutoShotHelper_sound:SetValue(false); T.settings.AutoShotHelper_stopLine:SetValue(true); T.settings.AutoShotHelper_zone:SetValue(false)'); check(L,'srow.SliderWithSteppers.enabled==true','the zone off: the line still uses it')
+L.execute('T.settings.AutoShotHelper_zone:SetValue(true); T.settings.AutoShotHelper_sound:SetValue(true)'); check(L,'srow.SliderWithSteppers.enabled==true','all on again')
 L.execute('srow:Release(); T.settings.AutoShotHelper_leadMs:SetValue(500)'); check(L,'srow.SliderWithSteppers.Slider.value==300 and NS.db.leadMs==500','released: follows nothing')
-L.execute('T.settings.AutoShotHelper_leadMs:SetValue(250); T.settings.AutoShotHelper_sound:SetValue(false); T.settings.AutoShotHelper_shotSound:SetValue(true); step(0.5)')
+L.execute('T.settings.AutoShotHelper_leadMs:SetValue(250)')
+# the list gives the same frame to different rows: label and indent must follow
+L.execute('frow=newRow("AutoShotHelperChildSliderTemplate"); frow:Init(T.inits.AutoShotHelper_statsEvery)'); check(L,'frow.Text.fontObject=="GameFontNormalSmall" and frow.Text.points[1][4]==52 and frow.Text.textColor[1]==0.5','one frame: "How often", indented, grey')
+L.execute('frow:Release(); frow:Init(T.inits.AutoShotHelper_leadMs)'); check(L,'frow.Text.fontObject=="GameFontNormal" and frow.Text.points[1][4]==37 and frow.Text.textColor[1]==1 and frow.Text.text=="How early to warn"','then "How early to warn": not indented, usable')
+L.execute('frow:Release(); frow:Init(T.inits.AutoShotHelper_statsEvery)'); check(L,'frow.Text.fontObject=="GameFontNormalSmall" and frow.Text.points[1][4]==52 and frow.Text.textColor[1]==0.5','and back'); L.execute('frow:Release()')
+L.execute('lrow=newRow("AutoShotHelperChildCheckboxTemplate"); lrow:Init(T.inits.AutoShotHelper_addLatency); NS.db.samples={{ms=600,late=false}}; lrow.Checkbox:Click()'); check(L,'lrow.Text.text=="Add network delay" and lrow.Checkbox.enabled==true and NS.db.addLatency==false and #NS.db.samples==0','network delay in our row: a click saves it and forgets the old stops')
+L.execute('T.settings.AutoShotHelper_addLatency:SetValue(true)'); check(L,'lrow.Checkbox.checked==true','and it follows Defaults')
+L.execute('T.settings.AutoShotHelper_sound:SetValue(false); T.settings.AutoShotHelper_shotSound:SetValue(true); step(0.5)')
 L.execute('n=#T.sounds; T.settings.AutoShotHelper_volume:SetValue(60); step(0.5)'); check(L,'#T.sounds==n+1 and T.sounds[#T.sounds].kit==1212','volume preview plays the shot signal when the stop signal is off')
 # ---- lines stay visible on a small bar
 L=world(); L.execute('zone,zl,cl=T.bar.textures[1],T.bar.textures[2],T.bar.textures[3]; for _,f in ipairs(T.frames) do if f.parent==SwingTimerRangedFrame then rf=f end end; strip=rf.textures[1]; px=768/1080')
@@ -165,7 +180,7 @@ check(L,'#T.sounds==n','shot signal only when I run: standing, silent')
 L.execute('step(0.2); fire("PLAYER_STARTED_MOVING"); step(0.5); fire("PLAYER_STOPPED_MOVING"); step(1.3); fire("PLAYER_SWING",2,2)'); check(L,'#T.sounds==n+1 and T.sounds[#T.sounds].kit==1212','ran before the shot: plays')
 L.execute('step(2); fire("PLAYER_SWING",2,2)'); check(L,'#T.sounds==n+1','stood again: silent')
 L.execute('T.settings.AutoShotHelper_shotMovingOnly:SetValue(false); step(2); fire("PLAYER_SWING",2,2)'); check(L,'#T.sounds==n+2','turned off: every shot')
-check(L,'T.inits.AutoShotHelper_shotMovingOnly.template=="AutoShotHelperChildCheckboxTemplate" and T.inits.AutoShotHelper_shotMovingOnly.data.parentSetting==T.settings.AutoShotHelper_shotSound and NS.DEFAULTS.shotMovingOnly==false','its row sits under the shot signal, off by default')
+check(L,'T.inits.AutoShotHelper_shotMovingOnly.template=="AutoShotHelperChildCheckboxTemplate" and T.inits.AutoShotHelper_shotMovingOnly.data.follows[1]==T.settings.AutoShotHelper_shotSound and T.inits.AutoShotHelper_shotMovingOnly.data.indented==true and NS.DEFAULTS.shotMovingOnly==false','its row sits under the shot signal, off by default')
 # statistics
 L=world(); L.execute('NS.ShowStats()'); check(L,'T.prints[#T.prints]:find("no shots since you logged in")~=nil','statistics: no shots yet')
 L.execute('fire("START_AUTOREPEAT_SPELL"); fire("PLAYER_SWING",2,2)')
@@ -179,7 +194,7 @@ check(L,'#T.prints==n+3 and T.prints[n+1]:find("since you logged in %(%d%d:%d%d%
 check(L,'T.prints[n+2]:find("After running: 3 shots, 2 of them late, 1.0 s lost ≈ 0.5 shots %(17%%%)")~=nil','running: late shots, time lost, share of shots')
 check(L,'T.prints[n+3]:find("Without running: 2 shots, 1 of them late, 0.2 s lost")~=nil','standing: late shots and time lost')
 L.execute('NS.db.reactions={300,320,340,360,400}; n=#T.prints; SlashCmdList.AUTOSHOTHELPER(" Stats ")')
-check(L,'#T.prints==n+4 and T.prints[n+4]:find("stop 0.34 s after the stop signal; \\"How early\\" is 250 ms")~=nil','/ash stats, with the usual reaction once there are 5 stops')
+check(L,'#T.prints==n+4 and T.prints[n+4]:find("stop 0.34 s after the thin line or the stop signal %(stops right at that moment or before it do not count%); it is now 250 ms before the orange zone")~=nil','/ash stats, with the usual reaction once there are 5 stops')
 L.execute('T.opened=nil; SlashCmdList.AUTOSHOTHELPER("")'); check(L,'T.opened==77','/ash alone still opens the options')
 L2=world(); L2.execute('NS.ShowStats=nil; SlashCmdList.AUTOSHOTHELPER("stats"); T.dbicon.broker.OnClick(nil,"RightButton"); T.buttons["Running and late shots"]()'); check(L2,'#T.prints==3 and T.prints[3]:find("full restart of the game")~=nil','updated without a restart: a message, not an error')
 L.execute('n=#T.prints; T.buttons["Running and late shots"]()'); check(L,'#T.prints==n+4','the button in the options shows them')
@@ -195,7 +210,7 @@ L1=world(); L1.execute('NS.db.stats={since=0, shots=1, ran=1, ranLate=1, ranLost
 check(L1,'T.prints[#T.prints-2]:find("%): 1 shot%.$")~=nil and T.prints[#T.prints-1]:find("After running: 1 shot, 1 of them late")~=nil and T.prints[#T.prints]:find("Without running: 0 shots,")~=nil','English: 1 shot, 0 shots')
 # chat: learning messages and the statistics every few fights
 L=world(); check(L,'NS.db.learnMessages==true and NS.db.statsReport==false and NS.db.statsEvery==20','chat defaults: learning reported, no statistics after fights, every 20')
-check(L,'T.inits.AutoShotHelper_statsEvery.template=="AutoShotHelperChildSliderTemplate" and T.inits.AutoShotHelper_statsEvery.data.parentSetting==T.settings.AutoShotHelper_statsReport','how often: our slider row under its checkbox')
+check(L,'T.inits.AutoShotHelper_statsEvery.template=="AutoShotHelperChildSliderTemplate" and T.inits.AutoShotHelper_statsEvery.data.follows[1]==T.settings.AutoShotHelper_statsReport and T.inits.AutoShotHelper_statsEvery.data.indented==true','how often: our slider row under its checkbox')
 L1=world(pre='AutoShotHelperDB={statsEvery=200}'); check(L1,'NS.db.statsEvery==50','bad saved interval fixed')
 FIGHT = """
 function fight(shots, ran)
@@ -233,8 +248,8 @@ end
 function begin() T.latency = 70; fire("START_AUTOREPEAT_SPELL"); fire("PLAYER_SWING", 2.05, 2) end
 """
 def lworld(pre=''):
-    # The stop signal off: these checks are about the zone, not "How early".
-    L=world(pre=pre); L.execute('NS.db.sound=false'); L.execute(CYCLE); L.execute('begin()'); return L
+    # No moment to stop: these checks are about the zone, not the reaction.
+    L=world(pre=pre); L.execute('NS.db.sound=false; NS.db.stopLine=false'); L.execute(CYCLE); L.execute('begin()'); return L
 L=lworld()
 check(L,'NS.db.learn==true and NS.db.learnLead==true and #NS.db.samples==0','both kinds of learning on by default, no stops yet')
 L1=world(pre='AutoShotHelperDB={learn=false, leadMs=300}'); check(L1,'NS.db.learn==false and NS.db.learnLead==true and NS.db.leadMs==300','saved settings from 1.0.0: reaction learning on, the rest kept')
@@ -296,7 +311,7 @@ check(L,'#T.sounds==0 and not cl.shown and zone.shown','0.8 s cycle, zone 0.75 +
 L.execute('step(0.8); NS.db.shotSound=true; t0=T.now; fire("PLAYER_SWING",1.2,2); step(1.25)'); check(L,'#T.sounds==2 and T.sounds[1].kit==1212 and T.sounds[2].kit==120 and math.abs(T.sounds[2].at-(t0+0.25))<0.02','1.2 s: the signal would come 0.2 s after the shot: it comes 0.25 s after it instead')
 L.execute('t1=T.now; fire("PLAYER_SWING",1.3,2); step(0.1)'); check(L,'cl.shown','1.3 s: room for the signal, line shown')
 L.execute('step(1.25)'); check(L,'#T.sounds==4 and T.sounds[4].kit==120 and math.abs(T.sounds[4].at-(t1+0.3))<0.02','1.3 s: signal 0.3 s after the shot')
-L.execute('NS.db.leadMs=600; NS.Refresh(); t2=T.now; fire("PLAYER_SWING",1.3,2); step(1.25)'); check(L,'#T.sounds==6 and T.sounds[6].kit==120 and math.abs(T.sounds[6].at-(t2+0.25))<0.02','How early 600 on a 1.3 s bow: 0.25 s after the shot, not silent')
+L.execute('NS.db.leadMs=600; NS.Refresh(); t2=T.now; fire("PLAYER_SWING",1.3,2); step(1.25)'); check(L,'#T.sounds==6 and T.sounds[6].kit==120 and math.abs(T.sounds[6].at-(t2+0.25))<0.02','600 ms before the zone on a 1.3 s bow: 0.25 s after the shot, not silent')
 # Auto Shot turned off while the zone waits for the shot
 L=world(); L.execute('zone=T.bar.textures[1]; fire("START_AUTOREPEAT_SPELL"); fire("PLAYER_SWING",2,2); step(2.1)'); check(L,'zone.shown','waiting for the shot')
 L.execute('fire("STOP_AUTOREPEAT_SPELL"); step(0.02)'); check(L,'not zone.shown','Auto Shot off: no shot is coming, zone goes at once')
@@ -332,7 +347,7 @@ L.execute('tt={lines={}}; function tt:AddLine(t) self.lines[#self.lines+1]=t end
 L=world(pre='AutoShotHelperDB={version=2, minimap={hide=true}}'); check(L,'not T.dbicon.shown.AutoShotHelper and not T.dbicon.compartment.AutoShotHelper','saved choice kept after reload')
 L=world(pre='T.compartmentAvailable=false'); check(L,'T.settings.AutoShotHelper_addonMenu==nil and T.settings.AutoShotHelper_minimapButton~=nil','no menu option without the game menu')
 
-# ---- learning "How early" from the reaction to the stop signal
+# ---- learning leadMs from the reaction to the line and the stop signal
 # Zone 700 + 70 ms latency; the signal plays leadMs before it. react(r): run,
 # stop r seconds after the signal, shot on time.
 REACT = """
@@ -346,7 +361,7 @@ L=rworld(); check(L,'NS.db.leadMs==250 and #NS.db.reactions==0','no reactions ye
 L.execute('for i=1,9 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")')
 check(L,'#NS.db.reactions==9 and NS.db.reactions[1]==400 and NS.db.leadMs==250','9 reactions recorded (400 ms), not enough yet')
 L.execute('react(0.4); fire("PLAYER_REGEN_ENABLED")')
-check(L,'NS.db.leadMs==300 and said("How early 250 ms → 300 ms")','10: the signal comes earlier, at most 50 ms per fight, with a message')
+check(L,'NS.db.leadMs==300 and said("\\"How early to warn\\": 250 ms → 300 ms")','10: the signal comes earlier, at most 50 ms per fight, with a message')
 L.execute('fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==350','next fight: next step')
 L.execute('fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==400','reaches the reaction')
 L.execute('fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==400 and not said("400 ms → ")','stays there')
@@ -359,12 +374,61 @@ L.execute('k=#NS.db.reactions; step(2.05); fire("PLAYER_SWING", 2.05, 2)'); chec
 L.execute('step(0.2); T.speed=7; fire("PLAYER_STARTED_MOVING"); step(1.83); fire("PLAYER_SWING", 2.05, 2); T.speed=0; fire("PLAYER_STOPPED_MOVING"); step(2.05); fire("PLAYER_SWING", 2.05, 2)'); check(L,'#NS.db.reactions==k','running through the shot: the stop belongs to no signal')
 L.execute('fire("STOP_AUTOREPEAT_SPELL"); react(0.3)'); check(L,'#NS.db.reactions==k','Auto Shot off: not counted')
 L=rworld(); L.execute('react(0.16)'); check(L,'#NS.db.reactions==1 and NS.db.reactions[1]==160','0.16 s: a reaction')
-L=rworld(); L.execute('T.settings.AutoShotHelper_sound:SetValue(false); for i=1,12 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'#NS.db.reactions==0 and NS.db.leadMs==250','stop signal off: nothing to react to')
+PV = 'for _,f in ipairs(T.frames) do if f.kind=="StatusBar" then pb=f end end; pf=pb.parent; pz,ptitle,ptime=pb.textures[3],pb.fontStrings[1],pb.fontStrings[2]; for _,f in ipairs(T.frames) do if f.parent==pf and f~=pb then prf=f end end; plate=prf.fontStrings[1]; pb.width=200'
+OFF='T.settings.AutoShotHelper_sound:SetValue(false); '
+LINEOFF='T.settings.AutoShotHelper_stopLine:SetValue(false); '
+REACT12='for i=1,12 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'
+L=rworld(); L.execute(OFF+REACT12); check(L,'#T.sounds==0 and #NS.db.reactions==12 and NS.db.leadMs==300','stop signal off, the line on: silent, learns from the line')
+L=rworld(); L.execute(LINEOFF+REACT12); check(L,'#T.sounds==12 and #NS.db.reactions==12 and NS.db.leadMs==300','the line off, the sound on: learns from the sound')
+L=rworld(); L.execute(OFF+LINEOFF+REACT12); check(L,'#T.sounds==0 and #NS.db.reactions==0 and NS.db.leadMs==250','both off: nothing to react to')
+L=rworld(); L.execute(OFF+'T.settings.AutoShotHelper_zone:SetValue(false); '+REACT12); check(L,'#NS.db.reactions==12 and NS.db.leadMs==300','the thin line alone, no zone and no sound: learns from it')
+L=lworld(); L.execute('T.settings.AutoShotHelper_zone:SetValue(false); for i=1,10 do cycle(0.97, 0.5) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.standMs==750','the zone off: the stand-still time still learns, the line and the sound are counted from it')
+L=rworld(); L.execute(OFF+'SwingTimerRangedFrame.shown=false; '+REACT12); check(L,'#NS.db.reactions==0','no sound and the game hides the bar: the line was not seen')
+L=rworld(); L.execute('SwingTimerRangedFrame.shown=false; '+REACT12); check(L,'#NS.db.reactions==12','the bar hidden, the sound on: learns from the sound')
+L=rworld(); L.execute(LINEOFF+'T.settings.AutoShotHelper_volume:SetValue(0); '+REACT12); check(L,'#T.sounds==0 and #NS.db.reactions==0','volume 0 and no line: nothing was noticed')
+L=rworld(); L.execute('T.settings.AutoShotHelper_volume:SetValue(0); '+REACT12); check(L,'#T.sounds==0 and #NS.db.reactions==12','volume 0 with the line: learns from the line')
+L=rworld(); L.execute(OFF+'issecretvalue=function(v) return v==true end; react(0.4); issecretvalue=nil'); check(L,'#NS.db.reactions==0','hidden visibility: no error, not counted')
+L=rworld(); L.execute(REACT12+'; NS.db.sound=false; n=#T.prints; NS.ShowStats()'); check(L,'T.prints[#T.prints]:find("thin line or the stop signal")~=nil','statistics: the reaction line with the thin line alone')
+L.execute('NS.db.stopLine=false; NS.ShowStats()'); check(L,'T.prints[#T.prints]:find("thin line or the stop signal")==nil','both off: no reaction line')
+# the line on the bar without the sound, and the other way round
+LINE='line=T.bar.textures[3]; zone=T.bar.textures[1]; fire("START_AUTOREPEAT_SPELL"); fire("PLAYER_STARTED_MOVING"); fire("PLAYER_SWING",2,2); step(0.02)'
+L=world(); L.execute(LINE+'; x=line.points[1][4]'); check(L,'line.shown and zone.shown','both on: the line shows')
+L.execute(OFF+'step(0.02)'); check(L,'line.shown and line.points[1][4]==x','the sound off: the line stays in its place')
+L.execute('step(1.9)'); check(L,'#T.sounds==0','and nothing plays')
+L=world(); L.execute(LINE+'; '+LINEOFF+'step(0.02)'); check(L,'not line.shown and zone.shown','the line off: only the zone shows')
+L.execute('step(1.9)'); check(L,'#T.sounds==1','and the stop signal still plays')
+L=world(); L.execute(LINE+'; x=line.points[1][4]; T.settings.AutoShotHelper_zone:SetValue(false); step(0.02)'); check(L,'line.shown and line.points[1][4]==x and not zone.shown and not T.bar.textures[2].shown','the zone off: the line stays in its place')
+L.execute('T.bar.width=100; step(0.02)'); check(L,'math.abs(line.points[1][4]-x/2)<1e-9','and follows a resized bar'); L.execute('T.bar.width=200')
+L.execute('step(2.1)'); check(L,'not line.shown and not zone.shown','the bar ended: the line is gone, no zone waits')
+# every combination of the three, with and without time to warn: each shows or plays by itself
+for z in (True,False):
+    for l in (True,False):
+        for snd in (True,False):
+            for lead in (250,0):
+                lua=lambda v: str(v).lower()
+                L=world(pre=f'AutoShotHelperDB={{standMs=700, leadMs={lead}, movingOnly=false, zone={lua(z)}, stopLine={lua(l)}, sound={lua(snd)}}}'); L.execute(LINE)
+                name=f'zone {z}, line {l}, sound {snd}, {lead} ms to warn'
+                check(L,f'zone.shown=={lua(z)} and T.bar.textures[2].shown=={lua(z)}',name+': the zone')
+                check(L,f'line.shown=={lua(l)}',name+': the line')
+                L.execute('step(1.9)'); check(L,f'#T.sounds=={int(snd)}',name+': the sound')
+                L=world(pre=f'T.rangedSpeed=2; AutoShotHelperDB={{standMs=700, leadMs={lead}, movingOnly=false, zone={lua(z)}, stopLine={lua(l)}, sound={lua(snd)}}}'); L.execute('SlashCmdList.AUTOSHOTHELPER("test")'); L.execute(PV); L.execute('step(0.02)')
+                check(L,f'pz.shown=={lua(z)} and pb.textures[5].shown=={lua(l)}',name+': the same in the preview')
+# a setting changed when the moment to stop has already passed: silent this time
+L=world(pre='AutoShotHelperDB={standMs=700, leadMs=250, movingOnly=false, stopLine=false, sound=false}'); L.execute(LINE+'; step(1.8); T.settings.AutoShotHelper_sound:SetValue(true); step(0.05)'); check(L,'#T.sounds==0','the sound turned on after its moment: silent')
+L.execute('fire("PLAYER_STOPPED_MOVING"); step(0.15); fire("PLAYER_SWING",2,2); step(1.0)'); check(L,'#NS.db.reactions==0','and the stop after it is no reaction')
+L.execute('step(0.9)'); check(L,'#T.sounds==1','the next cycle plays it again')
+L=world(pre='AutoShotHelperDB={standMs=700, leadMs=250, movingOnly=false}'); L.execute(LINE+'; step(0.9); T.settings.AutoShotHelper_leadMs:SetValue(600); step(0.05)'); check(L,'#T.sounds==0','the moment moved into the past: silent')
+L=world(pre='AutoShotHelperDB={standMs=700, leadMs=250, movingOnly=false}'); L.execute(LINE+'; step(0.5); T.settings.AutoShotHelper_leadMs:SetValue(400); step(0.45)'); check(L,'#T.sounds==1','moved but still ahead: plays at the new moment')
+L=world(pre='T.rangedSpeed=2; AutoShotHelperDB={standMs=700, leadMs=250, movingOnly=false, stopLine=false, sound=false}'); L.execute('SlashCmdList.AUTOSHOTHELPER("test"); step(1.8); T.settings.AutoShotHelper_sound:SetValue(true); step(0.05)'); check(L,'#T.sounds==0','the same in the preview')
+L=world(pre='AutoShotHelperDB={zone=false, version=1}'); check(L,'NS.db.stopLine==false','the zone turned off in 1.2.0, the line with it: no new line now')
+L=world(pre='AutoShotHelperDB={zone=false, stopLine=true, version=1}'); check(L,'NS.db.stopLine==true','the line alone, set since: kept')
+L=world(pre='T.cvar=false; AutoShotHelperDB={zone=false, range=false, lateText=false, stopLine=true, version=1}'); check(L,'#T.prints==1 and T.prints[1]:find("swing bars are turned off")~=nil','only the line on and the swing bars off: said once')
+L=world(pre='AutoShotHelperDB={standMs=640, leadMs=340, sound=false, version=1}'); check(L,'NS.db.stopLine==true and NS.db.sound==false and NS.db.leadMs==340 and NS.db.standMs==640','settings saved by 1.2.0: the line is on, the rest is kept')
 L=rworld(); L.execute('T.settings.AutoShotHelper_learnLead:SetValue(false); for i=1,12 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'#NS.db.reactions==0 and NS.db.leadMs==250','reaction learning off')
 L.execute('T.settings.AutoShotHelper_learnLead:SetValue(true); for i=1,10 do react(0.4) end; fire("PLAYER_REGEN_ENABLED"); T.settings.AutoShotHelper_learnLead:SetValue(false); fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==300','turned off after a step: the time stays where it is')
 L=rworld(); L.execute('T.settings.AutoShotHelper_learn:SetValue(false); for i=1,10 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==300','length learning off: reaction learning still works')
 L=lworld(); L.execute('T.settings.AutoShotHelper_learnMessages:SetValue(false); for i=1,10 do cycle(0.97, 0.5) end; n=#T.prints; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.standMs==750 and #T.prints==n','learning messages off: it learns quietly')
-L=rworld(); L.execute('T.settings.AutoShotHelper_learnMessages:SetValue(false); for i=1,10 do react(0.4) end; n=#T.prints; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==300 and #T.prints==n','the same for How early')
+L=rworld(); L.execute('T.settings.AutoShotHelper_learnMessages:SetValue(false); for i=1,10 do react(0.4) end; n=#T.prints; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==300 and #T.prints==n','the same for the reaction')
 L=rworld(); L.execute('T.settings.AutoShotHelper_movingOnly:SetValue(true); for i=1,10 do react(0.4) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==300','"only when I run" works with it')
 L.execute('for i=1,30 do react(0.4) end'); check(L,'#NS.db.reactions==20','only the last 20 kept')
 L.execute('T.settings.AutoShotHelper_leadMs:SetValue(500)'); check(L,'#NS.db.reactions==0 and NS.db.leadMs==500','slider by hand forgets the reactions')
@@ -377,7 +441,7 @@ check(L,'NS.WantedLeadMs(rep(333,10))==340','rounded up to 10 ms')
 check(L,'NS.LearnedTime(250,700,200,500)==500 and NS.LearnedTime(290,160,200,500)==200','by itself learning stays between the limits')
 check(L,'NS.LearnedTime(600,700,200,500)==600 and NS.LearnedTime(600,300,200,500)==300','a time set by hand above them stays, and comes down when asked')
 check(L,'NS.LearnedTime(100,90,200,500)==100 and NS.LearnedTime(100,160,200,500)==160','a time set by hand below them stays, and goes up when asked')
-L=rworld(); L.execute('for i=1,10 do react(0.7) end; for i=1,6 do fire("PLAYER_REGEN_ENABLED") end'); check(L,'NS.db.leadMs==500','slow reactions: How early stops at 500')
+L=rworld(); L.execute('for i=1,10 do react(0.7) end; for i=1,6 do fire("PLAYER_REGEN_ENABLED") end'); check(L,'NS.db.leadMs==500','slow reactions: it stops at 500')
 L=rworld(); L.execute('T.settings.AutoShotHelper_leadMs:SetValue(600); for i=1,10 do react(0.65) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==600','600 set by hand, the reactions ask for 650: not pulled down to 500')
 L.execute('for i=1,20 do react(0.3) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==550','the reactions ask for less: it comes down')
 L.execute("""me={} for _,v in ipairs({110,110,110,120,130,130,130,140,150,170,170,170,180,180,210,210,230,230,240,250,260,260,270,290,290,290,290,300,310,330,370,370,370,370,380,380,380,380,410,440,440,440,450,510,530,600,640,700}) do me[#me+1]=v end""")
@@ -385,7 +449,7 @@ check(L,'NS.WantedLeadMs(me)==410','the user\'s 48 reactions from 2026-12-21: 41
 L=rworld(pre='AutoShotHelperDB={standMs=700, leadMs=260}'); L.execute('for i=1,10 do react(0.25) end; fire("PLAYER_REGEN_ENABLED")'); check(L,'NS.db.leadMs==260','a 10 ms difference is noise: no change')
 L=world(pre='AutoShotHelperDB={standMs=700, reactions="x"}'); check(L,'type(NS.db.reactions)=="table"','bad saved reactions fixed')
 L=world(pre='AutoShotHelperDB.reactions={104, 147, 150, 300, 900, "x"}'); check(L,'#NS.db.reactions==2 and NS.db.reactions[1]==150 and NS.db.reactions[2]==300','saved reactions under 0.15 s (from 1.0.1 tests) or broken: dropped')
-check(L,'T.inits.AutoShotHelper_leadMs.data.options.steps==100','How early moves in 10 ms steps')
+check(L,'T.inits.AutoShotHelper_leadMs.data.options.steps==100','the time before the zone moves in 10 ms steps')
 # ---- the zone turns red while running inside it
 ORANGE, RED = 'zone.color[2]==0.55', 'zone.color[2]==0.12'
 L=world(); L.execute('zone,zl=T.bar.textures[1],T.bar.textures[2]; fire("START_AUTOREPEAT_SPELL"); fire("PLAYER_SWING",2,2)')
@@ -400,10 +464,9 @@ L.execute('T.settings.AutoShotHelper_zoneRed:SetValue(false)'); check(L,ORANGE,'
 L.execute('step(0.1)'); check(L,ORANGE,'turned off: stays orange')
 L.execute('T.settings.AutoShotHelper_zoneRed:SetValue(true); step(0.02)'); check(L,RED,'turned on again')
 L.execute('fire("STOP_AUTOREPEAT_SPELL"); step(0.02)'); check(L,ORANGE,'Auto Shot off: no shot is held up, not red')
-check(L,'T.inits.AutoShotHelper_zoneRed.template=="AutoShotHelperChildCheckboxTemplate" and T.inits.AutoShotHelper_zoneRed.data.parentSetting==T.settings.AutoShotHelper_zone','its row sits under the zone checkbox')
+check(L,'T.inits.AutoShotHelper_zoneRed.template=="AutoShotHelperChildCheckboxTemplate" and T.inits.AutoShotHelper_zoneRed.data.follows[1]==T.settings.AutoShotHelper_zone and T.inits.AutoShotHelper_zoneRed.data.indented==true','its row sits under the zone checkbox')
 L=world(pre='AutoShotHelperDB=nil'); check(L,'T.prints[1]:find("/ash test")~=nil','the welcome line tells about the preview')
 # ---- /ash test: a copy of the bar with the marks, out of combat
-PV = 'for _,f in ipairs(T.frames) do if f.kind=="StatusBar" then pb=f end end; pf=pb.parent; pz,ptitle,ptime=pb.textures[3],pb.fontStrings[1],pb.fontStrings[2]; for _,f in ipairs(T.frames) do if f.parent==pf and f~=pb then prf=f end end; plate=prf.fontStrings[1]; pb.width=200'
 def pworld(pre=''):
     L=world(pre=pre); L.execute('n=#T.prints; SlashCmdList.AUTOSHOTHELPER("test")'); L.execute(PV); return L
 L=pworld(pre='T.rangedSpeed=2')
@@ -435,6 +498,8 @@ L.execute('SlashCmdList.AUTOSHOTHELPER("test"); T.settings.AutoShotHelper_zone:S
 L=pworld(pre='T.rangedSpeed=2; AutoShotHelperDB={standMs=700, leadMs=250, movingOnly=true, shotSound=true, shotKit=120}')
 L.execute('step(2.1)'); check(L,'#T.sounds==1 and T.sounds[1].kit==120','standing, "only when I run": no stop signal; the shot signal at the pretend shot')
 L.execute('step(0.2); fire("PLAYER_STARTED_MOVING"); step(0.4); fire("PLAYER_STOPPED_MOVING"); step(1.4)'); check(L,'#T.sounds==3 and T.sounds[2].kit==1212 and #NS.db.reactions==0','ran: the stop signal plays, no reaction is learned')
+L=pworld(pre='T.rangedSpeed=2; AutoShotHelperDB={standMs=700, leadMs=250, movingOnly=false, sound=false}'); L.execute('step(0.02)'); check(L,'pb.textures[5].shown','the stop signal off: the preview shows the line')
+L.execute('step(1.2)'); check(L,'#T.sounds==0','and is silent')
 # placed over Blizzard's bar when the game has placed it
 L=world(pre='SwingTimerRangedFrame.center={700,180}; SwingTimerRangedFrame.width=500; SwingTimerRangedFrame.height=36; SwingTimerRangedFrame.alpha=0.8; T.typeLabel.shown=false; T.label.shown=true; function SwingTimerRangedFrame:GetEffectiveScale() return 1.5 end')
 L.execute('SlashCmdList.AUTOSHOTHELPER("test")'); L.execute(PV)
@@ -470,6 +535,21 @@ R.execute('keys={} for k,v in pairs(NS.L) do keys[#keys+1]=k..type(v) end for k 
 E.execute('keys={} for k,v in pairs(NS.L) do keys[#keys+1]=k..type(v) end for k in pairs(NS.L.SOUNDS) do keys[#keys+1]="s."..k end table.sort(keys) K=table.concat(keys,",")')
 assert R.eval('K')==E.eval('K')
 same=[k for k in E.eval('NS.L').keys() if k!='SOUNDS' and R.eval('NS.L')[k]==E.eval('NS.L')[k]]; print('untranslated in ruRU:',same)
+# Texts: a setting named in a text must be called exactly that in the window,
+# and one thing has one name everywhere.
+import re
+NOTLABELS={'«скрыто»','«После бега»','«остановись»','"After running"'}
+for W,pat in ((E,r'"[A-Z][^"]*"'),(R,r'«[^»]+(?:«[^»]*»)?[^»]*»')):
+    T_=dict(W.eval('NS.L').items()); labels={v for v in T_.values() if isinstance(v,str)}
+    for k,v in T_.items():
+        if not isinstance(v,str) or not (k.endswith('_TIP') or k.startswith('LEARNED')): continue
+        for q in re.findall(pat,v):
+            tests+=1
+            if q not in NOTLABELS and q[1:-1] not in labels: print('FAIL text',k,'names',q,'- no such setting'); sys.exit(1)
+ALL=''.join(v for W in (E,R) for v in W.eval('NS.L').values() if isinstance(v,str))+rd(os.path.join(ADDON,'README.md'))
+for old in ('кусок','куске','куска','orange part','"How early"','How long before the zone','асколько раньше','понарошку'):
+    tests+=1
+    if old in ALL: print('FAIL old wording is still there:',old); sys.exit(1)
 if os.path.exists(PROBE):
     # probe together with the addon
     L=world(addons=('addon','probe'),pre='AutoShotProbeDB={log={"old"},volume=100,chat=true}; T.target=1; T.dist=20; T.inRange=true')

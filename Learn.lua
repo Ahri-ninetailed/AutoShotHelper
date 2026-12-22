@@ -7,8 +7,9 @@
 -- the value that best agrees with the last MAX_SAMPLES stops, but only when
 -- several stops speak for it: one odd stop must not move it.
 --
--- "How early" is fitted the same way to the player's reaction: how soon after
--- the stop signal they stop. It moves so that most stops come before the zone.
+-- The time between the moment to stop (the thin line, the stop signal) and the
+-- zone is fitted the same way to the player's reaction: how soon after that
+-- moment they stop. It moves so that most stops come before the zone.
 
 local _, ns = ...
 local L = ns.L
@@ -36,19 +37,19 @@ local MARGIN_MS = 20
 -- still goes up to ns.STAND_MAX.
 ns.STAND_LEARN_MAX = 800
 
--- Only stops that came this long after the stop signal, while running when it
--- played, are reactions to it. Sooner, the player stopped by the bar: the
+-- Only stops that came this long after the moment to stop, while running when
+-- it came, are reactions to it. Sooner, the player saw it coming: the
 -- quickest people react to a sound in 0.12-0.15 s in a laboratory, and this
 -- time also holds the sound's and the game's own delays. Later, they kept
 -- running on purpose.
 local REACT_MIN, REACT_MAX = 0.15, 0.8
 local REACT_SAMPLES, REACT_MIN_SAMPLES = 20, 10
--- The signal comes early enough for this share of the reactions.
+-- The moment to stop comes early enough for this share of the reactions.
 local REACT_SHARE = 0.8
--- Learning keeps "How early" within these (ms). A player who mostly stops by
--- the bar rather than by the sound could move it to either end: at the top an
--- earlier signal would only make them stand longer, and at the bottom the
--- signal must still leave time to stop by the sound alone.
+-- Learning keeps leadMs within these. A player who mostly stops by the zone
+-- rather than by the line or the sound could move it to either end: at the top
+-- an earlier moment would only make them stand longer, and at the bottom it
+-- must still leave time to stop by the sound alone.
 ns.LEAD_LEARN_MIN, ns.LEAD_LEARN_MAX = 200, 500
 -- A smaller difference is noise.
 local LEAD_DEADBAND_MS = 20
@@ -56,7 +57,7 @@ local LEAD_DEADBAND_MS = 20
 local events = CreateFrame("Frame")
 local handlers = {}
 -- The time between two shots: duration, deadline, latency, moved, stoppedAt,
--- leftLate, spoiled; signalAt and reaction for the stop signal, forcedStop.
+-- leftLate, spoiled; signalAt and reaction for the moment to stop, forcedStop.
 local cycle
 -- autoRepeat is nil until the game says (see Core.lua).
 local moving, autoRepeat = false, nil
@@ -162,7 +163,7 @@ local function adjust()
     if db.learnMessages then ns.Say(L.LEARNED:format(current, target, #db.samples)) end
 end
 
--- The "How early" that leaves time for REACT_SHARE of the reactions.
+-- The leadMs that leaves time for REACT_SHARE of the reactions.
 function ns.WantedLeadMs(reactions)
     local sorted = {}
     for i, ms in ipairs(reactions) do sorted[i] = ms end
@@ -182,8 +183,9 @@ local function adjustLead()
     if db.learnMessages then ns.Say(L.LEARNED_LEAD:format(current, target, #db.reactions)) end
 end
 
--- Called by Core.lua when the stop signal plays.
-function ns.StopSignalPlayed()
+-- Called by Core.lua at the moment to stop, if the player could see the line
+-- or hear the signal.
+function ns.StopMomentShown()
     if cycle and moving then cycle.signalAt = GetTime() end
 end
 
@@ -302,7 +304,7 @@ function ns.ForgetSamples()
     if ns.db then ns.db.samples = {} end
 end
 
--- The same for "How early".
+-- The same for leadMs.
 function ns.ForgetReactions()
     if ns.db then ns.db.reactions = {} end
 end

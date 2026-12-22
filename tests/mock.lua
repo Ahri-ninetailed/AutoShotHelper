@@ -18,7 +18,8 @@ local function region(kind)
   function m.GetWidth(s) return s.width or 0 end
   function m.SetHeight(s, h) s.height = h end
   function m.GetHeight(s) return s.height or 0 end
-  function m.SetPoint(s, ...) s.points[#s.points + 1] = { ... } end
+  -- As in the game: a second anchor for the same point replaces the first.
+  function m.SetPoint(s, ...) for i, p in ipairs(s.points) do if p[1] == (...) then s.points[i] = { ... } return end end s.points[#s.points + 1] = { ... } end
   function m.SetAllPoints(s, o) s.all = o end
   function m.ClearAllPoints(s) s.points = {} end
   function m.SetColorTexture(s, ...) s.color = { ... } end
@@ -28,6 +29,7 @@ local function region(kind)
   function m.CreateTexture(s, _, layer, _, sub) local t = region("Texture"); t.parent, t.layer, t.sub = s, layer, sub; s.textures = s.textures or {}; s.textures[#s.textures + 1] = t; return t end
   function m.SetFont(s, f, size, fl) assert(type(fl) == "string"); s.font = { f, size, fl } end
   function m.GetFont(s) return unpack(s.font) end
+  function m.SetFontObject(s, name) assert(name == "GameFontNormal" or name == "GameFontNormalSmall"); s.fontObject = name; s.textColor = nil end -- the game resets the colour too
   function m.GetEffectiveScale(s) return T.scale or 1 end
   function m.CreateFontString(s, _, layer, template) local t = region("FontString"); t.parent, t.layer = s, layer; s.fontStrings = s.fontStrings or {}; s.fontStrings[#s.fontStrings + 1] = t
     if template then t.font = { "Fonts\\FRIZQT__.TTF", 10, "" } end; return t end
@@ -80,7 +82,7 @@ EventRegistry = { RegisterCallback = function(_, e, f, owner) assert(owner); T.c
 UIParent = region("Frame")
 SWING_TIMER_RANGED = "Ranged"
 SwingTimerRangedFrame = region("Frame")
-T.bar = region("StatusBar"); T.bar.width = 200
+T.bar = region("StatusBar"); T.bar.width = 200; T.bar.parent = SwingTimerRangedFrame
 T.label = region("FontString"); T.label.font = { "Fonts\\FRIZQT__.TTF", 10, "" }
 function SwingTimerRangedFrame:GetStatusBar() return T.bar end
 function SwingTimerRangedFrame:GetTimeLabel() return T.label end

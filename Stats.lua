@@ -92,7 +92,7 @@ local function report(stats, header)
     -- Reactions are noted only while "Fit to my reaction" is on: off, the
     -- saved ones would be old.
     local reactions = ns.db.reactions
-    if ns.db.sound and ns.db.learnLead and type(reactions) == "table" and #reactions >= 5 then
+    if ns.StopMomentOn() and ns.db.learnLead and type(reactions) == "table" and #reactions >= 5 then
         print("   " .. L.STATS_REACT:format(number(median(reactions) / 1000, 2), ns.db.leadMs))
     end
 end
